@@ -72,6 +72,7 @@ batovpn/
 ├── integration/                  the two shims
 ├── scripts/
 │   ├── install.sh                install, update, uninstall over SSH
+│   ├── get.sh                    download the latest release and run its install.sh
 │   ├── package.sh                build the zip for the share
 │   └── screenshots.py            regenerate the docs screenshots
 ├── tests/                        pytest: backend against fake system tools, app with FakeBackend

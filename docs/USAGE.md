@@ -12,7 +12,7 @@ BatoVPN puts your VPN on Batocera's Ports menu: connect with one button, choose 
 
 ## 1 · Install
 
-1. Download `batovpn-<version>.zip`.
+1. Download `batovpn-<version>.zip` from [Releases](https://github.com/ArchontisKostis/batovpn/releases).
 2. On your PC, open `\\BATOCERA\share` (in Windows Explorer, type it in the address bar).
 3. Unzip the file **into the share**, merging folders. It adds:
    - `system\batovpn\` (the app)
@@ -23,7 +23,13 @@ BatoVPN puts your VPN on Batocera's Ports menu: connect with one button, choose 
 
 **Coming from the earlier manual setup** (files in `system\openvpn`)? Nothing to do. BatoVPN moves your server files, login and kill switch setting into its own folders the first time it runs, and retires the old `protonvpn` service and the three old *VPN - …* Ports entries.
 
-**Prefer a terminal?** Over SSH, run `bash /userdata/system/batovpn/install.sh`. It installs, migrates and enables the service in one go.
+**Prefer a terminal?** Over SSH (`ssh root@batocera.local`, default password `linux`), run:
+
+```
+curl -fsSL https://raw.githubusercontent.com/ArchontisKostis/batovpn/main/scripts/get.sh | bash
+```
+
+It downloads the latest release, installs it, migrates the earlier setup and enables the service in one go. To install a specific version, put `BATOVPN_VERSION=0.1.0` before `bash`.
 
 ## 2 · Add your servers and login
 
@@ -177,6 +183,6 @@ system/batovpn/
 
 ## 13 · Update and uninstall
 
-- **Update:** unzip the new release into the share the same way. Your servers, logins and settings are kept.
+- **Update:** run the `curl … | bash` install command again, or unzip the new release into the share the same way. See [CHANGELOG.md](../CHANGELOG.md) for what changed. Your servers, logins and settings are kept.
 - **Uninstall** (over SSH): `bash /userdata/system/batovpn/install.sh --uninstall` keeps your servers, logins and settings; `--purge` removes them too. It turns the kill switch off first.
 - **Uninstall without a terminal:** turn the kill switch off in the app, disable the batovpn service in System settings → Services, then delete `system\batovpn`, `system\services\batovpn` and `roms\ports\BatoVPN.sh` from the share.

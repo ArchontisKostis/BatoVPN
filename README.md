@@ -17,11 +17,14 @@ A controller-driven VPN app for [Batocera](https://batocera.org). Open it from t
 
 ## Quick start
 
-1. Download `batovpn-<version>.zip` (or build it with `scripts/package.sh`).
-2. On your PC, unzip it into the Batocera share (`\\BATOCERA\share`), merging folders.
-3. Drop your `.ovpn` files into `system/batovpn/servers/proton/` (or `generic/`) and your login into `system/batovpn/config/providers/proton/auth.txt`.
-4. On Batocera: **Main menu → System settings → Services → batovpn: ON**, then **Game settings → Update gamelists**.
-5. Open **Ports → BatoVPN**.
+1. On Batocera, open a terminal over SSH (`ssh root@batocera.local`, default password `linux`) and run:
+   ```
+   curl -fsSL https://raw.githubusercontent.com/ArchontisKostis/batovpn/main/scripts/get.sh | bash
+   ```
+   Run it again any time to update. No terminal? Download `batovpn-<version>.zip` from [Releases](https://github.com/ArchontisKostis/batovpn/releases) and unzip it into the Batocera share (`\\BATOCERA\share`) on your PC, merging folders.
+2. Drop your `.ovpn` files into `system/batovpn/servers/proton/` (or `generic/`) and your login into `system/batovpn/config/providers/proton/auth.txt`.
+3. On Batocera: **Main menu → System settings → Services → batovpn: ON**, then **Game settings → Update gamelists**.
+4. Open **Ports → BatoVPN**.
 
 Full instructions: **[Usage guide](docs/USAGE.md)**.
 
@@ -38,7 +41,7 @@ Each layer only calls the one below it. Read [docs/02-architecture.md](docs/02-a
 | `backend/` | The `batovpn` command, core scripts, provider plugins, OpenVPN hooks |
 | `app/` | The fullscreen controller UI |
 | `integration/` | The two one-line shims Batocera needs (Ports entry, boot service) |
-| `scripts/` | `package.sh` (build the release zip), `install.sh` (install over SSH) |
+| `scripts/` | `package.sh` (build the release zip), `install.sh` (install over SSH), `get.sh` (download a release and install it) |
 | `tests/` | Shell and Python tests |
 | `docs/` | Requirements, architecture, design, decisions, roadmap, usage |
 

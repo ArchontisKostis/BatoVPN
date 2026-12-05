@@ -143,8 +143,10 @@ build: add release packaging and SSH install script
 ## Releasing
 
 1. Update `VERSION` and the version in `pyproject.toml`.
-2. `chore(release): v<version>` commit, then tag `v<version>`.
-3. `bash scripts/package.sh` and attach `dist/batovpn-<version>.zip` to the release.
+2. In `CHANGELOG.md`, move the *Unreleased* entries under `## [<version>] - <date>` and update the links at the bottom.
+3. `chore(release): v<version>` commit, then `git tag v<version>` and `git push origin main v<version>`.
+
+CI then runs the tests, builds `batovpn-<version>.zip` and publishes the GitHub release, using the changelog entry as the release notes. It fails if the tag doesn't match `VERSION` or the changelog has no entry for that version. `scripts/get.sh` always installs the latest release.
 
 ## Security
 
