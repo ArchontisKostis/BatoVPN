@@ -1,6 +1,6 @@
 [project]
 name = "batovpn"
-version = "0.1.0"
+version = "0.1.1"
 description = "A controller-driven VPN app for Batocera"
 requires-python = ">=3.9"
 dependencies = ["pygame>=2.1"]
