@@ -31,7 +31,7 @@ Full instructions: **[Usage guide](docs/USAGE.md)**.
 ## How it's built
 
 ```
-Controller → app/ (Python, pygame) → bin/batovpn (CLI, JSON) → lib/*.sh (core) → lib/providers/*.sh → Linux
+Controller → app/ (Python, pygame) → bin/batovpn (CLI, JSON) → lib/{core,network,vpn}/ (core) → lib/providers/*.sh → Linux
 ```
 
 Each layer only calls the one below it. Read [docs/02-architecture.md](docs/02-architecture.md) for the full picture and [docs/03-providers.md](docs/03-providers.md) for the provider contract.

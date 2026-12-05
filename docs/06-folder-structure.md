@@ -16,9 +16,10 @@ Batocera only looks in two places: `roms/ports/` for the menu and `system/servic
     ├── bin/batovpn              the one command
     ├── lib/                     core, one job per file
     │   ├── load.sh              loads the core in order
-    │   ├── config.sh  json.sh  tunnel.sh  killswitch.sh  dns.sh
-    │   ├── servers.sh  status.sh  notify.sh  migrate.sh
-    │   ├── provider.sh          loads the active provider
+    │   ├── core/                config.sh  json.sh  notify.sh
+    │   ├── network/             tunnel.sh  killswitch.sh  dns.sh
+    │   ├── vpn/                 provider.sh (loads the active provider)
+    │   │                        servers.sh  status.sh  migrate.sh
     │   ├── hooks/up.sh down.sh  OpenVPN events → DNS, popups
     │   └── providers/
     │       ├── generic.sh       any .ovpn
@@ -66,8 +67,8 @@ batovpn/
 ├── backend/
 │   ├── bin/batovpn
 │   └── lib/
-│       ├── *.sh                  core
-│       ├── provider.sh
+│       ├── load.sh
+│       ├── core/  network/  vpn/ the core, grouped by role
 │       ├── hooks/*.sh
 │       └── providers/*.sh
 ├── app/                          TV app (pygame)

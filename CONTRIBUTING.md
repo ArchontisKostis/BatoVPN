@@ -29,7 +29,7 @@ In the windowed app, the keyboard stands in for a controller: arrow keys move, *
 Read [docs/02-architecture.md](docs/02-architecture.md) first. In short:
 
 ```
-app/ (Python UI) → backend.py → bin/batovpn (CLI, JSON) → lib/*.sh (core) → lib/providers/*.sh → Linux
+app/ (Python UI) → backend.py → bin/batovpn (CLI, JSON) → lib/{core,network,vpn}/ (core) → lib/providers/*.sh → Linux
 ```
 
 | Path | Responsibility |
@@ -42,9 +42,12 @@ app/ (Python UI) → backend.py → bin/batovpn (CLI, JSON) → lib/*.sh (core) 
 | `app/screens/` | One file per screen |
 | `app/widgets/` | Plain draw functions |
 | `backend/bin/batovpn` | Argument parsing and command flow; exit codes |
-| `backend/lib/config.sh` | Every path and setting |
-| `backend/lib/{tunnel,killswitch,dns,servers,status,notify,migrate}.sh` | One job each |
-| `backend/lib/provider.sh` | Loads the active provider and checks its contract |
+| `backend/lib/load.sh` | Loads the core in dependency order |
+| `backend/lib/core/config.sh` | Every path and setting |
+| `backend/lib/core/{json,notify}.sh` | Helpers everything uses |
+| `backend/lib/network/{tunnel,killswitch,dns}.sh` | Tunnel, firewall and DNS: one job each |
+| `backend/lib/vpn/{servers,status,migrate}.sh` | One job each |
+| `backend/lib/vpn/provider.sh` | Loads the active provider and checks its contract |
 | `backend/lib/providers/*.sh` | One file per VPN provider |
 | `backend/lib/hooks/` | OpenVPN up/down events: DNS and popups |
 | `integration/` | The two one-line Batocera shims |

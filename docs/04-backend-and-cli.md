@@ -29,16 +29,16 @@ One entry point for the app, the boot service and you over SSH.
 
 | File | One job | Key details |
 |---|---|---|
-| `config.sh` | Paths and settings | Reads and writes `config/settings.conf` (`key=value`); all paths defined once |
-| `tunnel.sh` | Start and stop OpenVPN | Creates `/dev/net/tun` on ARM if missing; `openvpn --config <prepared> --daemon --log logs/vpn.log`; waits for `tun0` with a timeout |
-| `killswitch.sh` | Firewall rules on/off | Own `KILLSWITCH` chain on `OUTPUT` (IPv4 and IPv6); safe to apply twice |
-| `dns.sh` | Tunnel DNS on/off | Backs up `/etc/resolv.conf` to `/tmp/batovpn/`, writes the provider's DNS, restores on stop (falls back to the router if no backup) |
-| `servers.sh` | List, pick, prepare | Lists `servers/<provider>/*.ovpn`; `provider_prepare` into `/tmp/batovpn/active.ovpn` |
-| `status.sh` | State → JSON | `pgrep openvpn`, `ip link show tun0`, public IP lookup, uptime, settings |
-| `notify.sh` | Batocera popups | `POST http://127.0.0.1:1234/notify`; called by the OpenVPN hooks, `disconnect` and `start` (see Notifications) |
-| `provider.sh` | Load the active provider | See [Providers](03-providers.md) |
-| `migrate.sh` | Move the earlier manual setup in | Runs automatically before the first command; see [Folder structure](06-folder-structure.md) |
-| `json.sh`, `load.sh` | Helpers | JSON printing without external tools; loads the core in order |
+| `core/config.sh` | Paths and settings | Reads and writes `config/settings.conf` (`key=value`); all paths defined once |
+| `network/tunnel.sh` | Start and stop OpenVPN | Creates `/dev/net/tun` on ARM if missing; `openvpn --config <prepared> --daemon --log logs/vpn.log`; waits for `tun0` with a timeout |
+| `network/killswitch.sh` | Firewall rules on/off | Own `KILLSWITCH` chain on `OUTPUT` (IPv4 and IPv6); safe to apply twice |
+| `network/dns.sh` | Tunnel DNS on/off | Backs up `/etc/resolv.conf` to `/tmp/batovpn/`, writes the provider's DNS, restores on stop (falls back to the router if no backup) |
+| `vpn/servers.sh` | List, pick, prepare | Lists `servers/<provider>/*.ovpn`; `provider_prepare` into `/tmp/batovpn/active.ovpn` |
+| `vpn/status.sh` | State → JSON | `pgrep openvpn`, `ip link show tun0`, public IP lookup, uptime, settings |
+| `core/notify.sh` | Batocera popups | `POST http://127.0.0.1:1234/notify`; called by the OpenVPN hooks, `disconnect` and `start` (see Notifications) |
+| `vpn/provider.sh` | Load the active provider | See [Providers](03-providers.md) |
+| `vpn/migrate.sh` | Move the earlier manual setup in | Runs automatically before the first command; see [Folder structure](06-folder-structure.md) |
+| `core/json.sh`, `load.sh` | Helpers | JSON printing without external tools; loads the core in order |
 | `hooks/up.sh`, `hooks/down.sh` | React to tunnel events | Passed to OpenVPN as `--route-up` / `--down`; set pushed DNS (generic providers) and send popups |
 
 ## Settings: `config/settings.conf`

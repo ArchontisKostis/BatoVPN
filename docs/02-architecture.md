@@ -9,7 +9,7 @@
 | **Batocera entry points** | `roms/ports/BatoVPN.sh`, `system/services/batovpn` | Start the app; start the VPN at boot | App, CLI |
 | **App** (Python, pygame) | `system/batovpn/app/` | Screens, controller input, drawing | CLI, only through `backend.py` |
 | **CLI** | `system/batovpn/bin/batovpn` | One command for everything; parses arguments, prints JSON | Core |
-| **Core** | `system/batovpn/lib/*.sh` | Generic VPN mechanics, one job per file | Providers, system |
+| **Core** | `system/batovpn/lib/{core,network,vpn}/*.sh` | Generic VPN mechanics, one job per file | Providers, system |
 | **Providers** | `system/batovpn/lib/providers/*.sh` | Everything that differs between VPN services | Nothing above them |
 | **System** | Linux + `config/`, `servers/`, `logs/` | openvpn, `tun0`, iptables, `resolv.conf`, popups, files | |
 

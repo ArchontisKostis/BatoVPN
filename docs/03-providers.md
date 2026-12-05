@@ -54,7 +54,7 @@ provider_explain() {
 
 ## The loader
 
-`lib/provider.sh` is the only file that knows providers exist as files:
+`lib/vpn/provider.sh` is the only file that knows providers exist as files:
 
 1. Reads `provider=` from `config/settings.conf` (default `generic`).
 2. Loads `lib/providers/<id>.sh`.
