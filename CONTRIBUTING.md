@@ -17,12 +17,30 @@ pip install pygame pytest shellcheck-py      # or: pip install -e ".[dev]"
 | Try a specific situation | `python3 app/main.py --fake --windowed --scenario blocked` (`connected`, `off`, `blocked`, `auth_failed`, `offline`) |
 | Render a screen to an image | `python3 app/main.py --fake --screen logs --screenshot logs.png` |
 | Run all tests | `python3 -m pytest` |
-| Lint the shell scripts | `shellcheck -x backend/bin/batovpn backend/lib/*.sh backend/lib/*/*.sh integration/*/* scripts/*.sh tests/shell/fakes/*` |
+| Lint the shell scripts | `shellcheck -x backend/bin/batovpn backend/lib/*.sh backend/lib/*/*.sh integration/*/* scripts/*.sh dev/cli.sh tests/shell/fakes/*` |
+| Run the app against the real backend (Docker) | `docker compose -f dev/compose.yaml up -d --build`, then `python3 app/main.py --windowed --cli dev/cli.sh` |
 | Build the release zip | `bash scripts/package.sh` (creates `dist/batovpn-<version>.zip`) |
 
 In the windowed app, the keyboard stands in for a controller: arrow keys move, **Enter** = A, **Esc** = B, **R** = Y.
 
 **On Windows:** the app and the Python tests run as-is. The backend tests need bash, so run them in WSL or Git Bash. The repo forces LF line endings (`.gitattributes`); don't override that, because Batocera can't run scripts with Windows line endings.
+
+### Testing the real backend on a PC
+
+`--fake` covers the screens. To exercise the real `batovpn` command, OpenVPN, DNS and the kill switch without a Batocera box, run the backend in the dev container. It's a small Debian box with OpenVPN 2.6 and iptables; the repo is mounted read-only, so edits apply at once.
+
+1. Install Docker Desktop (on Windows, Git Bash or WSL also needs to be on `PATH`, because the app calls the CLI through `bash`).
+2. Put your files where Batocera would have them, under `dev/userdata/` (git-ignored):
+   - `dev/userdata/system/batovpn/servers/proton/*.ovpn`
+   - `dev/userdata/system/batovpn/config/providers/proton/auth.txt`
+3. Start the container: `docker compose -f dev/compose.yaml up -d --build`
+4. Use it:
+   - App: `python3 app/main.py --windowed --cli dev/cli.sh`
+   - CLI: `bash dev/cli.sh status --json`, `bash dev/cli.sh connect`, `bash dev/cli.sh doctor`
+   - Leak test: `bash dev/cli.sh killswitch on`, `bash dev/cli.sh disconnect`, then `docker exec batovpn-dev curl -m 5 ipinfo.io` must fail.
+5. Stop it: `docker compose -f dev/compose.yaml down`
+
+The kill switch, routes and DNS changes stay inside the container, so a kill switch bug can't cut your PC off the internet. Don't run the backend directly on your own Linux machine or in WSL for this: there it changes the real firewall. Popups are off in the container (`BATOVPN_NO_NOTIFY=1`) because there's no EmulationStation. The Ports launch, the boot service and Raspberry Pi specifics still need a real Batocera box (see below).
 
 ## How the code is organised
 
