@@ -84,10 +84,13 @@ def test_purge_removes_everything(sandbox):
 
 
 def test_package_mirrors_the_share(tmp_path):
-    proc = subprocess.run(["bash", str(ROOT / "scripts" / "package.sh"), str(tmp_path)], capture_output=True, text=True)
+    # A relative output folder, as CI passes it.
+    proc = subprocess.run(["bash", str(ROOT / "scripts" / "package.sh"), "dist"], cwd=tmp_path,
+                          capture_output=True, text=True)
     assert proc.returncode == 0, proc.stderr
     names = subprocess.run(["unzip", "-Z1", proc.stdout.strip()], capture_output=True, text=True).stdout.split()
     for expected in ("system/batovpn/bin/batovpn", "system/batovpn/lib/providers/proton.sh",
                      "system/batovpn/app/main.py", "system/services/batovpn", "roms/ports/BatoVPN.sh"):
         assert expected in names
     assert not any("__pycache__" in n or n.endswith(".ovpn") or "auth.txt" in n for n in names)
+

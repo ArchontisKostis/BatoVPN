@@ -21,6 +21,7 @@ trap 'rm -rf "$STAGE"' EXIT
 
 app_dir="$STAGE/system/batovpn"
 mkdir -p "$app_dir" "$STAGE/system/services" "$STAGE/roms/ports" "$OUT"
+OUT="$(cd "$OUT" && pwd)"  # zip runs from $STAGE, so a relative OUT would land there
 
 cp -r "$ROOT/backend/bin" "$ROOT/backend/lib" "$app_dir/"
 cp -r "$ROOT/app" "$app_dir/app"
