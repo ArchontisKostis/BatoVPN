@@ -5,3 +5,6 @@
 *.ttf binary
 *.pdf binary
 *.zip binary
+
+# This fixture must keep Windows line endings: it tests that we strip them.
+tests/fixtures/servers/proton/gr-99.protonvpn.udp.ovpn -text
