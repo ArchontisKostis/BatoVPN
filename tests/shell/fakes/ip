@@ -1,0 +1,6 @@
+#!/bin/bash
+# Fake ip: a default route unless offline; tun0 exists while the fake tunnel runs.
+case "$1 $2" in
+  "route "*) [ -f "$FAKE_STATE/offline" ] || echo "default via 192.168.1.1 dev wlan0" ;;
+  "link show") [ -f "$FAKE_STATE/$3" ] ;;
+esac

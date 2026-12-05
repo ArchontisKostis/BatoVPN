@@ -1,0 +1,11 @@
+#!/bin/bash
+# Fake curl: records popups, answers the public IP lookup.
+data="" url=""
+while [ $# -gt 0 ]; do
+  case $1 in --data-binary|-d) data=$2; shift ;; -m) shift ;; -*) ;; *) url=$1 ;; esac
+  shift
+done
+case $url in
+  */notify) echo "$data" >>"$FAKE_STATE/notify.log" ;;
+  *ipinfo*) echo "185.159.157.12" ;;
+esac

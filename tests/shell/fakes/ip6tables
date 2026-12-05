@@ -1,0 +1,7 @@
+#!/bin/bash
+# Fake iptables: records calls and remembers which chains are jumped to from OUTPUT.
+echo "$(basename "$0") $*" >>"$FAKE_STATE/iptables.log"
+if [ "$1" = "-C" ] && [ "$2" = "OUTPUT" ]; then [ -f "$FAKE_STATE/$(basename "$0")_$4" ]; exit; fi
+if [ "$1" = "-I" ] && [ "$2" = "OUTPUT" ]; then touch "$FAKE_STATE/$(basename "$0")_$5"; fi
+if [ "$1" = "-D" ] && [ "$2" = "OUTPUT" ]; then [ -f "$FAKE_STATE/$(basename "$0")_$4" ] || exit 1; rm -f "$FAKE_STATE/$(basename "$0")_$4"; fi
+exit 0

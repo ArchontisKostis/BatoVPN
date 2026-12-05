@@ -1,0 +1,33 @@
+#!/bin/bash
+# Fake openvpn: daemonizes, brings up a fake tun0 and runs the hooks like the real one.
+if [ "${1:-}" = "--fake-daemon" ]; then
+  shift; dev=$1; up=$2; down=$3
+  cleanup() { rm -f "$FAKE_STATE/$dev"; [ -n "$down" ] && eval "$down"; exit 0; }
+  trap cleanup TERM INT
+  if [ -f "$FAKE_STATE/auth_fail" ]; then
+    echo "AUTH: Received control message: AUTH_FAILED" >>"$LOG"
+  elif [ ! -f "$FAKE_STATE/never_up" ]; then
+    touch "$FAKE_STATE/$dev"
+    echo "Initialization Sequence Completed" >>"$LOG"
+    [ -n "$up" ] && eval "$up"
+  fi
+  while :; do sleep 0.2; done
+fi
+dev=tun0 pid="" log="" up="" down=""
+while [ $# -gt 0 ]; do
+  case $1 in
+    --config) echo "$2" >"$FAKE_STATE/openvpn_config_path"; cp "$2" "$FAKE_STATE/openvpn_config"; shift ;;
+    --dev) dev=$2; shift ;;
+    --writepid) pid=$2; shift ;;
+    --log) log=$2; shift ;;
+    --route-up) up=$2; shift ;;
+    --down) down=$2; shift ;;
+    --setenv) export "$2=$3"; shift 2 ;;
+    --daemon) shift ;;
+    --script-security) shift ;;
+  esac
+  shift
+done
+LOG=$log nohup "$0" --fake-daemon "$dev" "$up" "$down" >/dev/null 2>&1 &
+echo $! >"$pid"
+sleep 0.3
