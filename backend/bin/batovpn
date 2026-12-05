@@ -1,0 +1,284 @@
+#!/bin/bash
+# batovpn: the one command. Used by the app, the boot service and you.
+# Run `batovpn help` for the list of commands.
+#
+# Exit codes: 0 ok · 2 bad usage · 3 no network · 4 login rejected ·
+#             5 timeout · 6 provider or config problem
+
+set -u
+
+BATOVPN_LIB="${BATOVPN_LIB:-$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../lib" && pwd)}"
+export BATOVPN_LIB
+# shellcheck source=../lib/load.sh
+. "$BATOVPN_LIB/load.sh"
+
+CONNECT_TIMEOUT="${BATOVPN_CONNECT_TIMEOUT:-30}"
+ROUTE_TIMEOUT="${BATOVPN_ROUTE_TIMEOUT:-15}"
+VERSION_FILE="$BATOVPN_LIB/../VERSION"
+
+die() {
+  echo "batovpn: $2" >&2
+  exit "$1"
+}
+
+usage() {
+  cat <<'EOF'
+Usage: batovpn <command> [options]
+
+  status [--json] [--fast]     current state (--fast skips IP lookup and ping)
+  connect [SERVER]             connect to SERVER or the last one used
+  disconnect                   stop the VPN (the kill switch stays as it is)
+  killswitch on|off            block internet unless the VPN is up
+  autoconnect on|off           connect at boot
+  servers [--json] [--ping]    the active provider's servers
+  server SERVER                remember SERVER without connecting
+  providers [--json]           providers found on disk
+  provider ID                  switch provider (reconnects if connected)
+  checks [--json]              troubleshooting checks
+  log [--lines N]              end of the VPN log, with explanations
+  save-log                     copy the log next to the settings for viewing on a PC
+  doctor                       validate providers and server files
+  migrate                      move the earlier manual setup into BatoVPN
+  start | stop                 used by the boot service
+  version
+EOF
+}
+
+has_flag() {
+  local flag=$1
+  shift
+  local a
+  for a in "$@"; do [ "$a" = "$flag" ] && return 0; done
+  return 1
+}
+
+cmd_status() {
+  if has_flag --json "$@"; then
+    if has_flag --fast "$@"; then status_json --fast; else status_json; fi
+  else
+    status_text
+  fi
+}
+
+cmd_connect() {
+  local server=${1:-} rc
+  server=${server:-$(server_current)}
+  [ -n "$server" ] || die 6 "no server files in $(servers_dir)"
+  server_exists "$server" || die 6 "server '$server' not found in $(servers_dir)"
+
+  if provider_needs_login && [ ! -s "$(provider_auth_file)" ]; then
+    die 6 "missing login: put username and password (two lines) in $(provider_auth_file)"
+  fi
+
+  if ! wait_for_route "$ROUTE_TIMEOUT"; then
+    ks_refresh
+    die 3 "no network, connect Wi-Fi or Ethernet first"
+  fi
+
+  if tunnel_running; then
+    touch "$DISCONNECT_MARKER"
+    tunnel_stop
+  fi
+
+  server_prepare "$server"
+  server_remember "$server"
+  rm -f "$DISCONNECT_MARKER"
+  ks_refresh
+
+  tunnel_start "$ACTIVE_CONFIG" || die 6 "openvpn failed to start, see $LOG_FILE"
+  tunnel_wait "$CONNECT_TIMEOUT"
+  rc=$?
+  case $rc in
+    0) echo "connected to $server" ;;
+    4)
+      touch "$DISCONNECT_MARKER"
+      tunnel_stop
+      notify "Login rejected · check your login"
+      die 4 "$(provider_explain AUTH_FAILED)"
+      ;;
+    *) die 5 "still connecting after ${CONNECT_TIMEOUT}s; it keeps trying in the background" ;;
+  esac
+}
+
+cmd_disconnect() {
+  touch "$DISCONNECT_MARKER"
+  local was_running=1
+  tunnel_running || was_running=0
+  tunnel_stop
+  dns_restore
+  if [ $was_running -eq 1 ]; then
+    if setting_on killswitch; then
+      notify "VPN disconnected · internet blocked"
+    else
+      notify "VPN disconnected"
+    fi
+  fi
+  echo "disconnected"
+}
+
+cmd_onoff() {
+  local key=$1 value=${2:-}
+  case $value in
+    on | off) ;;
+    *) die 2 "usage: batovpn $key on|off" ;;
+  esac
+  setting_set "$key" "$value"
+  if [ "$key" = killswitch ]; then
+    if [ "$value" = on ]; then ks_on; else ks_off; fi
+  fi
+  echo "$key $value"
+}
+
+cmd_servers() {
+  if has_flag --json "$@"; then
+    if has_flag --ping "$@"; then servers_json --ping; else servers_json; fi
+  else
+    local id current
+    current=$(server_current)
+    for id in $(server_ids); do
+      if [ "$id" = "$current" ]; then echo "* $id"; else echo "  $id"; fi
+    done
+  fi
+}
+
+cmd_server() {
+  [ -n "${1:-}" ] || die 2 "usage: batovpn server SERVER"
+  server_exists "$1" || die 6 "server '$1' not found in $(servers_dir)"
+  server_remember "$1"
+  echo "server $1"
+}
+
+cmd_providers() {
+  if has_flag --json "$@"; then
+    providers_json
+  else
+    local id active
+    active=$(setting_get provider)
+    for id in $(provider_ids); do
+      if [ "$id" = "$active" ]; then echo "* $id"; else echo "  $id"; fi
+    done
+  fi
+}
+
+cmd_provider() {
+  local id=${1:-} was_on=0
+  [ -n "$id" ] || die 2 "usage: batovpn provider ID"
+  provider_exists "$id" || die 6 "provider '$id' not found in $PROVIDERS_DIR"
+  tunnel_running && was_on=1
+  if [ $was_on -eq 1 ]; then
+    touch "$DISCONNECT_MARKER"
+    tunnel_stop
+    dns_restore
+  fi
+  setting_set provider "$id"
+  provider_load "$id"
+  ks_refresh
+  echo "provider $id"
+  if [ $was_on -eq 1 ]; then cmd_connect; fi
+}
+
+cmd_log() {
+  local n=12
+  if [ "${1:-}" = "--lines" ] && [ -n "${2:-}" ]; then n=$2; fi
+  log_explained "$n"
+}
+
+cmd_save_log() {
+  local dest
+  dest="$LOG_DIR/vpn-$(date +%Y%m%d-%H%M%S).log"
+  cp "$LOG_FILE" "$dest" 2>/dev/null || die 6 "no log yet"
+  echo "$dest"
+}
+
+cmd_doctor() {
+  local id fn problems=0 f tmp missing
+  tmp=$(mktemp)
+  for id in $(provider_ids); do
+    echo "provider $id"
+    missing=$(
+      # shellcheck source=/dev/null
+      . "$PROVIDERS_DIR/$id.sh"
+      provider_missing_functions
+    )
+    if [ -n "$missing" ]; then
+      for fn in $missing; do echo "  ✗ missing $fn"; done
+      problems=$((problems + 1))
+      continue
+    fi
+    echo "  ✓ contract complete"
+    for f in "$SERVERS_DIR/$id"/*.ovpn; do
+      [ -f "$f" ] || continue
+      if (
+        provider_load "$id" >/dev/null
+        provider_prepare "$f" "$tmp"
+        if grep -qE '^[[:space:]]*(up|down)[[:space:]]' "$tmp"; then exit 1; fi
+        if provider_needs_login && ! grep -q '^auth-user-pass ' "$tmp"; then exit 1; fi
+        exit 0
+      ); then
+        echo "  ✓ $(basename "$f")"
+      else
+        echo "  ✗ $(basename "$f") does not prepare cleanly"
+        problems=$((problems + 1))
+      fi
+    done
+    if (provider_load "$id" && provider_needs_login) && [ ! -s "$(provider_auth_file "$id")" ]; then
+      echo "  ! no login in $(provider_auth_file "$id")"
+    fi
+  done
+  rm -f "$tmp"
+  if [ $problems -eq 0 ]; then
+    echo "no problems found"
+  else
+    echo "$problems problem(s)"
+    return 1
+  fi
+}
+
+cmd_start() {
+  migrate_run >/dev/null 2>&1 || true
+  provider_load
+  if setting_on killswitch; then ks_on; fi
+  if setting_on autoconnect; then
+    (
+      wait_for_route 0
+      "$0" connect >/dev/null 2>&1
+    ) </dev/null >/dev/null 2>&1 &
+  elif setting_on killswitch; then
+    notify_later "Internet blocked · kill switch on"
+  fi
+}
+
+cmd_stop() {
+  touch "$DISCONNECT_MARKER"
+  tunnel_stop
+  dns_restore
+}
+
+main() {
+  local cmd=${1:-help}
+  shift || true
+  config_init
+  provider_load
+  case $cmd in
+    status) cmd_status "$@" ;;
+    connect) cmd_connect "$@" ;;
+    disconnect) cmd_disconnect ;;
+    killswitch | autoconnect) cmd_onoff "$cmd" "$@" ;;
+    servers) cmd_servers "$@" ;;
+    server) cmd_server "$@" ;;
+    providers) cmd_providers "$@" ;;
+    provider) cmd_provider "$@" ;;
+    checks) checks_json ;;
+    log) cmd_log "$@" ;;
+    save-log) cmd_save_log ;;
+    doctor) cmd_doctor ;;
+    migrate) migrate_run ;;
+    start) cmd_start ;;
+    stop) cmd_stop ;;
+    version) cat "$VERSION_FILE" 2>/dev/null || echo unknown ;;
+    help | -h | --help) usage ;;
+    *) usage >&2; exit 2 ;;
+  esac
+}
+
+main "$@"
