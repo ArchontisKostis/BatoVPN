@@ -4,7 +4,7 @@
 # The zip mirrors the Batocera share, so installing is: unzip it into
 # \\BATOCERA\share (or /userdata) and merge folders.
 #
-#   system/batovpn/{bin,lib,app,VERSION}
+#   system/batovpn/{bin,lib,app,common,VERSION}
 #   system/services/batovpn
 #   roms/ports/BatoVPN.sh
 #
@@ -25,6 +25,7 @@ OUT="$(cd "$OUT" && pwd)"  # zip runs from $STAGE, so a relative OUT would land 
 
 cp -r "$ROOT/backend/bin" "$ROOT/backend/lib" "$app_dir/"
 cp -r "$ROOT/app" "$app_dir/app"
+cp -r "$ROOT/common" "$app_dir/common"
 cp "$ROOT/VERSION" "$app_dir/VERSION"
 cp "$ROOT/scripts/install.sh" "$app_dir/install.sh"
 cp "$ROOT/integration/services/batovpn" "$STAGE/system/services/batovpn"

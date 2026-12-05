@@ -18,10 +18,10 @@ import pygame  # noqa: E402
 
 from app import input as inp  # noqa: E402
 from app import theme  # noqa: E402
-from app.backend import FakeBackend  # noqa: E402
 from app.main import App  # noqa: E402
 from app.screens import LogsScreen, ProviderScreen, ServersScreen  # noqa: E402
 from app.screens import home  # noqa: E402
+from common.fake_backend import FakeBackend  # noqa: E402
 
 
 def settle(app):

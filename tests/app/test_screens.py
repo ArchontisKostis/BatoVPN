@@ -1,5 +1,7 @@
 """Screens driven by actions against the fake backend, rendered headless."""
 
+import json
+import threading
 import time
 
 import pygame
@@ -7,10 +9,13 @@ import pytest
 
 from app import input as inp
 from app import theme
-from app.backend import FakeBackend
 from app.main import App
 from app.screens import HomeScreen, LogsScreen, ProviderScreen, ServersScreen
 from app.screens import home as home_mod
+from app.screens.home import home_state
+from common.backend import BackendError
+from common.fake_backend import FakeBackend
+from conftest import FIXTURES
 
 
 @pytest.fixture
@@ -145,3 +150,46 @@ def test_cancel_while_connecting_is_not_reported_as_an_error(make_app):
     app.screen.handle(inp.SELECT)  # Cancel
     settle(app, timeout=5)
     assert app.message is None
+    assert app.status["vpn"] == "off"
+    assert app.screen.view()["state"] == "off"
+
+
+@pytest.mark.parametrize("case", json.loads((FIXTURES / "home-state-cases.json").read_text()),
+                         ids=lambda c: c["case"])
+def test_home_state(case):
+    assert home_state(case["status"], case["connecting"]) == case["state"]
+
+
+def test_a_cancelled_fake_connect_stays_off():
+    backend = FakeBackend("off", delay=0.1)
+    worker = threading.Thread(target=backend.connect)
+    worker.start()
+    time.sleep(0.1)
+    backend.disconnect()
+    worker.join()
+    assert backend.status()["vpn"] == "off"
+
+
+def test_the_fake_refuses_a_second_connect_like_the_cli():
+    backend = FakeBackend("off", delay=0.1)
+    worker = threading.Thread(target=backend.connect)
+    worker.start()
+    time.sleep(0.1)
+    with pytest.raises(BackendError) as err:
+        backend.connect()
+    worker.join()
+    assert err.value.code == BackendError.BUSY
+
+
+def test_picking_a_server_while_connecting_says_so(make_app):
+    app = make_app("off")
+    app.backend.delay = 0.3  # connect takes ~1 s
+    app.screen.handle(inp.SELECT)
+    app.push(ServersScreen(app))
+    app.screen.servers = app.backend.servers()
+    app.screen.focus = 2
+    app.screen.handle(inp.SELECT)
+    assert isinstance(app.screen, HomeScreen)
+    assert "Already connecting" in app.message
+    settle(app, timeout=5)
+    assert app.status["server"] == "gr-99.protonvpn.udp"  # the running connect wasn't replaced

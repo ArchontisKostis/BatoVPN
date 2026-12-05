@@ -9,7 +9,7 @@ import pygame
 import pytest
 
 from app import input as inp
-from app.backend import BackendError, RealBackend
+from common.backend import BackendError, RealBackend
 from app.jobs import Jobs
 
 
@@ -98,3 +98,25 @@ def test_real_backend_uses_env_cli_path(monkeypatch):
     monkeypatch.setenv("BATOVPN_CLI", "/somewhere/batovpn")
     assert RealBackend().cli == "/somewhere/batovpn"
     assert os.environ["BATOVPN_CLI"] == "/somewhere/batovpn"
+
+
+def test_real_backend_turns_a_hung_command_into_a_timeout(tmp_path):
+    cli = write_cli(tmp_path, "sleep 5\n")
+    with pytest.raises(BackendError) as err:
+        RealBackend(cli, timeout=0.5).set_provider("generic")
+    assert err.value.code == BackendError.TIMEOUT
+    assert "took longer than 0.5 s" in err.value.message
+
+
+def test_real_backend_sends_the_login_on_stdin_not_as_arguments(tmp_path):
+    cli = write_cli(tmp_path, 'echo "$@" > "$(dirname "$0")/args"; cat > "$(dirname "$0")/stdin"\n')
+    RealBackend(cli).set_login("proton", "me", "s3cret")
+    assert (tmp_path / "args").read_text().strip() == "login proton"
+    assert (tmp_path / "stdin").read_text() == "me\ns3cret\n"
+
+
+def test_busy_exit_code_is_known(tmp_path):
+    cli = write_cli(tmp_path, 'echo "batovpn: already connecting" >&2; exit 7\n')
+    with pytest.raises(BackendError) as err:
+        RealBackend(cli).connect()
+    assert err.value.code == BackendError.BUSY

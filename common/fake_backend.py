@@ -1,103 +1,18 @@
-"""The app's only door to the system.
+"""In-memory backend for development, screenshots and tests.
 
-`Backend` lists what the UI may ask for. `RealBackend` runs the `batovpn`
-command and parses its JSON; `FakeBackend` returns believable data so the UI
-can be developed on a PC (`python3 app/main.py --fake`) and tested.
-Screens never run commands themselves.
+Behaves like the `batovpn` command on the points the UIs depend on: the same
+JSON keys, a connect that a disconnect cancels, BUSY for a second connect.
+`tests/shell/test_fake_matches_cli.py` keeps the keys in step with the CLI.
 """
 
-import json
-import os
-import subprocess
 import threading
 import time
 
-
-class BackendError(Exception):
-    """A command failed. `code` is the CLI exit code (see docs/04)."""
-
-    NO_NETWORK, LOGIN_REJECTED, TIMEOUT, CONFIG = 3, 4, 5, 6
-
-    def __init__(self, code, message):
-        super().__init__(message)
-        self.code = code
-        self.message = message
-
-
-class Backend:
-    """What the UI can ask for. Every method may block: call it from a job."""
-
-    def status(self, fast=False): raise NotImplementedError
-    def connect(self, server=None): raise NotImplementedError
-    def disconnect(self): raise NotImplementedError
-    def set_killswitch(self, on): raise NotImplementedError
-    def set_autoconnect(self, on): raise NotImplementedError
-    def servers(self, ping=False): raise NotImplementedError
-    def providers(self): raise NotImplementedError
-    def set_provider(self, provider_id): raise NotImplementedError
-    def checks(self): raise NotImplementedError
-    def log(self, lines=12): raise NotImplementedError
-    def save_log(self): raise NotImplementedError
-
-
-DEFAULT_CLI = "/userdata/system/batovpn/bin/batovpn"
-
-
-class RealBackend(Backend):
-    def __init__(self, cli=None, timeout=60):
-        self.cli = cli or os.environ.get("BATOVPN_CLI", DEFAULT_CLI)
-        self.timeout = timeout
-
-    def _run(self, *args):
-        # Called through bash: the data partition (exFAT) has no exec bit.
-        proc = subprocess.run(["bash", self.cli, *args], capture_output=True, text=True,
-                              timeout=self.timeout)
-        if proc.returncode != 0:
-            message = (proc.stderr or proc.stdout).strip().removeprefix("batovpn: ")
-            raise BackendError(proc.returncode, message or f"batovpn {args[0]} failed")
-        return proc.stdout
-
-    def _json(self, *args):
-        return json.loads(self._run(*args))
-
-    def status(self, fast=False):
-        return self._json("status", "--json", *(["--fast"] if fast else []))
-
-    def connect(self, server=None):
-        self._run("connect", *([server] if server else []))
-
-    def disconnect(self):
-        self._run("disconnect")
-
-    def set_killswitch(self, on):
-        self._run("killswitch", "on" if on else "off")
-
-    def set_autoconnect(self, on):
-        self._run("autoconnect", "on" if on else "off")
-
-    def servers(self, ping=False):
-        return self._json("servers", "--json", *(["--ping"] if ping else []))
-
-    def providers(self):
-        return self._json("providers", "--json")
-
-    def set_provider(self, provider_id):
-        self._run("provider", provider_id)
-
-    def checks(self):
-        return self._json("checks", "--json")
-
-    def log(self, lines=12):
-        return self._run("log", "--lines", str(lines)).splitlines()
-
-    def save_log(self):
-        return self._run("save-log").strip()
+from .backend import Backend, BackendError
 
 
 class FakeBackend(Backend):
-    """In-memory backend for development, screenshots and tests.
-
-    Scenarios: "connected" (default), "off", "blocked", "auth_failed",
+    """Scenarios: "connected" (default), "off", "blocked", "auth_failed",
     "offline". `delay` makes slow calls feel real; tests use 0.
     """
 
@@ -127,7 +42,9 @@ class FakeBackend(Backend):
         self.vpn = "on" if scenario == "connected" else "off"
         self.killswitch = scenario != "off"
         self.autoconnect = scenario == "connected"
+        self.popups = True
         self.network = scenario != "offline"
+        self.logins = {"proton"}
         self.connected_at = time.time() - 2530 if self.vpn == "on" else None
         self.last_error = None
         if scenario == "auth_failed":
@@ -163,14 +80,25 @@ class FakeBackend(Backend):
                 "killswitch": {"enabled": self.killswitch, "active": self.killswitch},
                 "autoconnect": self.autoconnect,
                 "last_error": None if on else self.last_error,
+                "name": "BATOCERA",
+                "popups": self.popups,
+                "remote": {"enabled": False, "phones": 0},
             }
 
     def connect(self, server=None):
+        with self._lock:
+            if self.vpn == "connecting":
+                raise BackendError(BackendError.BUSY, "already connecting; wait, or disconnect to cancel")
+            if self.network:
+                self.vpn = "connecting"
         self._wait(3)
         with self._lock:
             if not self.network:
                 raise BackendError(BackendError.NO_NETWORK, "no network, connect Wi-Fi or Ethernet first")
+            if self.vpn != "connecting":
+                return  # disconnect() ran meanwhile: cancelled, like the CLI's "connect cancelled"
             if self.scenario == "auth_failed":
+                self.vpn = "off"
                 raise BackendError(BackendError.LOGIN_REJECTED, self.last_error["message"])
             if server:
                 self.server[self.provider] = server
@@ -194,6 +122,11 @@ class FakeBackend(Backend):
         with self._lock:
             self.autoconnect = on
 
+    def set_popups(self, on):
+        self._wait(0.3)
+        with self._lock:
+            self.popups = on
+
     def servers(self, ping=False):
         self._wait(1.5 if ping else 0.3)
         with self._lock:
@@ -205,7 +138,8 @@ class FakeBackend(Backend):
     def providers(self):
         self._wait(0.3)
         with self._lock:
-            return [dict(p, servers=len(self.SERVERS[p["id"]]), active=p["id"] == self.provider)
+            return [dict(p, servers=len(self.SERVERS[p["id"]]), active=p["id"] == self.provider,
+                         has_login=p["id"] in self.logins)
                     for p in self.PROVIDERS]
 
     def set_provider(self, provider_id):
@@ -216,6 +150,13 @@ class FakeBackend(Backend):
             self.provider = provider_id
         if was_on:
             self.connect()
+
+    def set_login(self, provider_id, username, password):
+        self._wait(0.3)
+        if not username or not password:
+            raise BackendError(2, "usage: printf 'USERNAME\\nPASSWORD\\n' | batovpn login [ID]")
+        with self._lock:
+            self.logins.add(provider_id)
 
     def checks(self):
         self._wait(1.2)

@@ -52,8 +52,10 @@ class ServersScreen(Screen):
             self.focus = min(len(self.servers) - 1, self.focus + 1)
         elif action == inp.SELECT:
             server = self.servers[self.focus]
-            self.app.flash(None)
-            self.app.run("connect", self.app.backend.connect, server["id"])
+            started = self.app.run("connect", self.app.backend.connect, server["id"])
+            # Home shows the message: a connect already running wasn't replaced.
+            self.app.flash(None if started else "Already connecting. Cancel it first to pick another server.",
+                           level="info")
             self.app.pop()
         self._keep_visible()
 

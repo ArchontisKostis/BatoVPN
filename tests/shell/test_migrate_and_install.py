@@ -1,6 +1,7 @@
 """Migration from the earlier manual setup, and install.sh."""
 
 import subprocess
+import sys
 
 from conftest import ROOT
 
@@ -67,10 +68,15 @@ def test_install_and_uninstall_keep_user_files(sandbox):
     assert (sandbox.userdata / "roms" / "ports" / "BatoVPN.sh").exists()
     assert (sandbox.userdata / "system" / "services" / "batovpn").exists()
     assert "enable batovpn" in (sandbox.state / "services.log").read_text()
+    # The installed app finds the shared backend next to it, as on Batocera.
+    imported = subprocess.run([sys.executable, "-c", "import app.main, common.fake_backend"], cwd=sandbox.home,
+                              capture_output=True, text=True)
+    assert imported.returncode == 0, imported.stderr
 
     proc = run_install(sandbox, "--uninstall")
     assert proc.returncode == 0, proc.stderr
     assert not (sandbox.home / "bin").exists()
+    assert not (sandbox.home / "common").exists()
     assert not (sandbox.userdata / "roms" / "ports" / "BatoVPN.sh").exists()
     assert sandbox.auth.exists()
     assert (sandbox.home / "servers" / "proton").exists()
@@ -90,7 +96,8 @@ def test_package_mirrors_the_share(tmp_path):
     assert proc.returncode == 0, proc.stderr
     names = subprocess.run(["unzip", "-Z1", proc.stdout.strip()], capture_output=True, text=True).stdout.split()
     for expected in ("system/batovpn/bin/batovpn", "system/batovpn/lib/providers/proton.sh",
-                     "system/batovpn/app/main.py", "system/services/batovpn", "roms/ports/BatoVPN.sh"):
+                     "system/batovpn/app/main.py", "system/batovpn/common/backend.py",
+                     "system/batovpn/common/fake_backend.py", "system/services/batovpn", "roms/ports/BatoVPN.sh"):
         assert expected in names
     assert not any("__pycache__" in n or n.endswith(".ovpn") or "auth.txt" in n for n in names)
 

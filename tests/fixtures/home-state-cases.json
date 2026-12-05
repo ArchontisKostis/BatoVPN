@@ -1,0 +1,9 @@
+[
+  {"case": "no status yet", "status": null, "connecting": false, "state": "loading"},
+  {"case": "connected", "status": {"vpn": "on", "killswitch": {"enabled": true}}, "connecting": false, "state": "on"},
+  {"case": "connected, kill switch off", "status": {"vpn": "on", "killswitch": {"enabled": false}}, "connecting": false, "state": "on"},
+  {"case": "tunnel coming up", "status": {"vpn": "connecting", "killswitch": {"enabled": false}}, "connecting": false, "state": "connecting"},
+  {"case": "connect asked, status not caught up", "status": {"vpn": "off", "killswitch": {"enabled": true}}, "connecting": true, "state": "connecting"},
+  {"case": "off with the kill switch on", "status": {"vpn": "off", "killswitch": {"enabled": true}}, "connecting": false, "state": "blocked"},
+  {"case": "off", "status": {"vpn": "off", "killswitch": {"enabled": false}}, "connecting": false, "state": "off"}
+]

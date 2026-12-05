@@ -19,7 +19,8 @@ if __package__ in (None, ""):
 import pygame  # noqa: E402
 
 from app import theme  # noqa: E402
-from app.backend import BackendError, FakeBackend, RealBackend  # noqa: E402
+from common.backend import BackendError, RealBackend  # noqa: E402
+from common.fake_backend import FakeBackend  # noqa: E402
 from app.input import Input  # noqa: E402
 from app.jobs import Jobs  # noqa: E402
 from app.screens import HomeScreen, LogsScreen, ProviderScreen, ServersScreen  # noqa: E402

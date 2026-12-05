@@ -10,6 +10,21 @@ from .base import Screen
 MAIN, PROVIDER, SERVER, KILLSWITCH, AUTOCONNECT, LOGS = range(6)
 
 
+def home_state(status, connecting):
+    """What Home shows: loading | connecting | on | blocked | off.
+
+    Pure, so the phone app can share the rule (docs/12): the cases live in
+    tests/fixtures/home-state-cases.json, for both test suites.
+    """
+    if status is None:
+        return "loading"
+    if connecting or status["vpn"] == "connecting":
+        return "connecting"
+    if status["vpn"] == "on":
+        return "on"
+    return "blocked" if status["killswitch"]["enabled"] else "off"
+
+
 def format_uptime(seconds):
     if seconds is None:
         return "--"
@@ -29,19 +44,19 @@ class HomeScreen(Screen):
     def view(self):
         """Everything the status card needs, derived from the backend status."""
         status = self.app.status
-        if status is None:
+        state = home_state(status, self.app.jobs.running("connect"))
+        if state == "loading":
             return {"state": "loading", "label": "Checking…", "sub": "Reading the VPN status", "color": theme.TEXT,
                     "mark": "dash", "fg": theme.MUTED_2, "bg": theme.RAISED}
-        ks = status["killswitch"]["enabled"]
         meta = status.get("server_meta") or {}
         server = meta.get("label") or status.get("server") or "no server"
-        if self.app.jobs.running("connect") or status["vpn"] == "connecting":
+        if state == "connecting":
             return {"state": "connecting", "label": "Connecting…", "sub": server, "color": theme.ACCENT,
                     "mark": "dash", "fg": theme.ACCENT, "bg": (58, 46, 25)}
-        if status["vpn"] == "on":
+        if state == "on":
             return {"state": "on", "label": "Connected", "sub": f"{server} · OpenVPN", "color": theme.OK,
                     "mark": "check", "fg": theme.OK, "bg": (24, 56, 45)}
-        if ks:
+        if state == "blocked":
             return {"state": "blocked", "label": "Internet blocked", "sub": "Kill switch is on and the VPN is off",
                     "color": theme.WARN, "mark": "x", "fg": theme.WARN, "bg": (64, 40, 31),
                     "text": "Only your local network works. Connect, or turn off the kill switch to use your "
