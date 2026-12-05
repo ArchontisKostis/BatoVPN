@@ -1,0 +1,20 @@
+# dev/compose.yaml: start with `docker compose -f dev/compose.yaml up -d --build`.
+#
+# dev/userdata/ stands in for Batocera's /userdata (git-ignored): put server
+# files in dev/userdata/system/batovpn/servers/<provider>/ and the login in
+# dev/userdata/system/batovpn/config/providers/<provider>/auth.txt.
+
+name: batovpn-dev
+
+services:
+  batovpn:
+    build: .
+    container_name: batovpn-dev
+    init: true                       # reaps the daemonized openvpn
+    cap_add: [NET_ADMIN]             # tun device, routes, iptables
+    devices: ["/dev/net/tun:/dev/net/tun"]
+    sysctls:
+      net.ipv6.conf.all.disable_ipv6: "0"
+    volumes:
+      - ..:/opt/batovpn:ro
+      - ./userdata:/userdata
