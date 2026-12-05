@@ -18,6 +18,9 @@ One entry point for the app, the boot service and you over SSH.
 | `batovpn checks [--json]` | Runs the troubleshooting checks in order | Pass or fail per check |
 | `batovpn log [--lines N]` | Last lines of `vpn.log`, with provider explanations | Text |
 | `batovpn doctor` | Validates every provider's contract and server file | Report |
+| `batovpn server <id>` | Remembers a server without connecting | Exit code |
+| `batovpn save-log` | Copies `vpn.log` to `logs/vpn-<date>.log` | Path |
+| `batovpn migrate` | Moves the earlier manual setup in (also runs automatically) | Report |
 | `batovpn start` / `stop` | Used only by the boot service | |
 
 **Exit codes:** `0` ok · `2` bad usage · `3` no network · `4` login rejected · `5` timeout · `6` provider or config problem.
@@ -34,6 +37,8 @@ One entry point for the app, the boot service and you over SSH.
 | `status.sh` | State → JSON | `pgrep openvpn`, `ip link show tun0`, public IP lookup, uptime, settings |
 | `notify.sh` | Batocera popups | `POST http://127.0.0.1:1234/notify`; called by the OpenVPN hooks, `disconnect` and `start` (see Notifications) |
 | `provider.sh` | Load the active provider | See [Providers](03-providers.md) |
+| `migrate.sh` | Move the earlier manual setup in | Runs automatically before the first command; see [Folder structure](06-folder-structure.md) |
+| `json.sh`, `load.sh` | Helpers | JSON printing without external tools; loads the core in order |
 | `hooks/up.sh`, `hooks/down.sh` | React to tunnel events | Passed to OpenVPN as `--route-up` / `--down`; set pushed DNS (generic providers) and send popups |
 
 ## Settings: `config/settings.conf`

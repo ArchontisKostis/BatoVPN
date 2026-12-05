@@ -2,14 +2,16 @@
 
 ## Build order
 
+Status after v0.1.0: phases 0 to 5 are built and covered by tests against a simulated system (fake `iptables`, `openvpn`, `ip`, `curl`). Phase 6 (on the device) is next.
+
 | Phase | Deliverable | Done when |
 |---|---|---|
-| **0 · Repo** | `batovpn` repo in `C:\Users\User\Documents\Work\repos`, git, folder skeleton, README | Structure matches [Folder structure](06-folder-structure.md) |
-| **1 · Core + CLI** | `config`, `tunnel`, `killswitch`, `dns`, `status`, `notify`, OpenVPN hooks, `bin/batovpn` with `status --json`, `connect`, `disconnect`, `killswitch`, `autoconnect` | Works from the CLI; kill switch survives disconnects; popups for connect, disconnect and drops |
-| **2 · Providers** | `provider.sh`, `generic.sh`, `proton.sh`, `servers`, `providers`, `doctor` | Proton files work as downloaded; a plain `.ovpn` works with `generic` |
-| **3 · Installer** | `install.sh`, `package.sh`, migration from `system/openvpn` | One zip, one command, old setup migrated |
-| **4 · App skeleton** | `main.py`, screen stack, `input.py`, `jobs.py`, `FakeBackend`, `theme.py` | Runs on Windows with `--fake`; navigation works |
-| **5 · Screens** | Home, Provider, Server, Logs as designed | Matches the boards; never freezes |
+| **0 · Repo** ✓ | `batovpn` repo in `C:\Users\User\Documents\Work\repos`, git, folder skeleton, README | Structure matches [Folder structure](06-folder-structure.md) |
+| **1 · Core + CLI** ✓ | `config`, `tunnel`, `killswitch`, `dns`, `status`, `notify`, OpenVPN hooks, `bin/batovpn` with `status --json`, `connect`, `disconnect`, `killswitch`, `autoconnect` | Works from the CLI; kill switch survives disconnects; popups for connect, disconnect and drops |
+| **2 · Providers** ✓ | `provider.sh`, `generic.sh`, `proton.sh`, `servers`, `providers`, `doctor` | Proton files work as downloaded; a plain `.ovpn` works with `generic` |
+| **3 · Installer** ✓ | `install.sh`, `package.sh`, migration from `system/openvpn` | One zip, one command, old setup migrated |
+| **4 · App skeleton** ✓ | `main.py`, screen stack, `input.py`, `jobs.py`, `FakeBackend`, `theme.py` | Runs on Windows with `--fake`; navigation works |
+| **5 · Screens** ✓ | Home, Provider, Server, Logs as designed | Matches the boards; never freezes |
 | **6 · On device** | `RealBackend`, Ports shim, boot service | Full flow on the laptop, then on the Pi 5 |
 | **7 · Polish** | Connecting and error states, empty states, save log | All use cases in [01](01-requirements-and-use-cases.md) pass |
 

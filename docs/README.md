@@ -9,10 +9,11 @@
 | Area | State |
 |---|---|
 | VPN on Batocera (Proton, OpenVPN) | **Working** on the laptop: connects at boot, Proton DNS, kill switch |
-| Interim controls (3 Ports entries + popups) | **Delivered** as a zip, a stopgap until the app exists |
+| Interim controls (3 Ports entries + popups) | **Replaced** by BatoVPN; migrated automatically |
 | App design (4 screens + blocked state + popups) | **Designed**, see [UI design](05-ui-design.md) |
 | Architecture, providers, folders | **Designed**, see the docs below |
-| App + CLI + provider plugins | **Not built yet**, see [Roadmap](09-roadmap.md) |
+| App + CLI + provider plugins | **Built (v0.1.0)**, tested against a simulated system; on-device testing next, see [Roadmap](09-roadmap.md) |
+| Usage guide | [USAGE.md](USAGE.md) |
 
 ## Documents
 
@@ -27,6 +28,7 @@
 | 07 | [Decisions](07-decisions.md) | Which choices were made, and which were rejected? |
 | 08 | [Setup history](08-setup-history.md) | What was done by hand so far, and what we learned |
 | 09 | [Roadmap](09-roadmap.md) | Build order, open questions, risks |
+| — | [Usage guide](USAGE.md) | How to install and use BatoVPN |
 
 ## In one picture
 

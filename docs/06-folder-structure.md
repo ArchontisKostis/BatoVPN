@@ -15,14 +15,17 @@ Batocera only looks in two places: `roms/ports/` for the menu and `system/servic
 └── system/batovpn/
     ├── bin/batovpn              the one command
     ├── lib/                     core, one job per file
-    │   ├── config.sh  tunnel.sh  killswitch.sh  dns.sh
-    │   ├── servers.sh  status.sh  notify.sh
+    │   ├── load.sh              loads the core in order
+    │   ├── config.sh  json.sh  tunnel.sh  killswitch.sh  dns.sh
+    │   ├── servers.sh  status.sh  notify.sh  migrate.sh
     │   ├── provider.sh          loads the active provider
     │   ├── hooks/up.sh down.sh  OpenVPN events → DNS, popups
     │   └── providers/
     │       ├── generic.sh       any .ovpn
     │       └── proton.sh        Proton overrides
     ├── app/                     the Python UI
+    ├── install.sh               SSH install, update, uninstall
+    ├── VERSION
     ├── config/
     │   ├── settings.conf        provider, servers, killswitch, autoconnect
     │   └── providers/proton/auth.txt   login, kept apart
@@ -68,17 +71,21 @@ batovpn/
 │   └── widgets/                  tile · toggle · button · hint_bar
 ├── integration/                  the two shims
 ├── scripts/
-│   ├── install.sh                copy into place + migrate old setup
-│   └── package.sh                build the zip for the share
-└── tests/                        shellcheck · pytest (FakeBackend) · provider contract
+│   ├── install.sh                install, update, uninstall over SSH
+│   ├── package.sh                build the zip for the share
+│   └── screenshots.py            regenerate the docs screenshots
+├── tests/                        pytest: backend against fake system tools, app with FakeBackend
+├── .github/workflows/ci.yml      lint, test, package
+└── CONTRIBUTING.md
 ```
 
 ## Migration from the current setup
 
-The current working setup uses `system/openvpn/` and `system/services/protonvpn`. `install.sh` will:
+The earlier setup used `system/openvpn/` and `system/services/protonvpn`. The first `batovpn` command (the boot service, the app or `install.sh`) runs `migrate`, which:
 
-1. Move `system/openvpn/*.ovpn` → `system/batovpn/servers/proton/`.
-2. Move the `*-auth.txt` login → `system/batovpn/config/providers/proton/auth.txt` (converting Windows line endings).
-3. Translate `killswitch.on` → `killswitch=on` in `settings.conf`.
-4. Disable and remove the old `protonvpn` service and the three interim Ports entries.
-5. Enable the new `batovpn` service.
+1. Copies `system/openvpn/*.ovpn` → `system/batovpn/servers/proton/`.
+2. Copies the `*auth*.txt` login → `system/batovpn/config/providers/proton/auth.txt` (converting Windows line endings).
+3. Translates `killswitch.on` → `killswitch=on` in `settings.conf`, and sets `provider=proton`, `autoconnect=on`.
+4. Raises the new kill switch **before** removing the old `KILLSWITCH` chain, so there's no gap.
+5. Disables and removes the old `protonvpn` service and the three interim Ports entries.
+6. Renames `system/openvpn` to `system/openvpn.migrated` and enables the `batovpn` service.
