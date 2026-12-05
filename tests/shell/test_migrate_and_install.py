@@ -94,3 +94,25 @@ def test_package_mirrors_the_share(tmp_path):
         assert expected in names
     assert not any("__pycache__" in n or n.endswith(".ovpn") or "auth.txt" in n for n in names)
 
+
+def test_get_installs_the_latest_release(sandbox, tmp_path):
+    zip_path = subprocess.run(["bash", str(ROOT / "scripts" / "package.sh"), str(tmp_path / "dist")],
+                              capture_output=True, text=True, check=True).stdout.strip()
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    # Fake curl: answers the "latest release" redirect, serves the zip for any download.
+    (bin_dir / "curl").write_text(f"""#!/bin/bash
+echo "$*" >>"{tmp_path}/curl.log"
+case "$*" in
+  *releases/latest*) printf https://github.com/x/batovpn/releases/tag/v1.2.3 ;;
+  *) while [ $# -gt 0 ]; do [ "$1" = -o ] && cp "{zip_path}" "$2"; shift; done ;;
+esac
+""")
+    (bin_dir / "curl").chmod(0o755)
+    env = dict(sandbox.env, PATH=f"{bin_dir}:{sandbox.env['PATH']}")
+    proc = subprocess.run(["bash", str(ROOT / "scripts" / "get.sh"), "--prefix", str(sandbox.userdata)],
+                          env=env, capture_output=True, text=True, timeout=60)
+    assert proc.returncode == 0, proc.stderr
+    assert "releases/download/v1.2.3/batovpn-1.2.3.zip" in (tmp_path / "curl.log").read_text()
+    assert (sandbox.home / "bin" / "batovpn").exists()
+    assert (sandbox.userdata / "roms" / "ports" / "BatoVPN.sh").exists()
