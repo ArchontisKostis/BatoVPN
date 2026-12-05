@@ -72,6 +72,7 @@ class HomeScreen(Screen):
         if self.focus == MAIN:
             state = self.view()["state"]
             if state in ("on", "connecting"):
+                app.cancelled = state == "connecting"
                 app.run("disconnect", app.backend.disconnect)
             elif state in ("off", "blocked"):
                 app.flash(None)

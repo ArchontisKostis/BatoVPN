@@ -42,6 +42,7 @@ class App:
         self.message = None
         self.message_level = "error"
         self.running = True
+        self.cancelled = False
         self.stack = []
         self._last_status = 0.0
         self._last_full = 0.0
@@ -96,7 +97,9 @@ class App:
                     result.value["public_ip"] = self.status["public_ip"]  # quick reads skip the IP lookup
                 self.status = result.value
         elif result.name in ACTIONS:
-            if not result.ok:
+            if result.name == "connect" and self.cancelled:
+                self.cancelled = False  # the user pressed Cancel: its outcome is not an error
+            elif not result.ok:
                 error = result.error
                 self.flash(error.message if isinstance(error, BackendError) else str(error))
             self.refresh_status(full=result.name in ("connect", "provider"))

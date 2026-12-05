@@ -132,3 +132,16 @@ def test_every_screen_renders_in_every_scenario(make_app):
             app.screen.draw(app.surface)
             app.pop()
         app.screen.draw(app.surface)
+
+
+def test_cancel_while_connecting_is_not_reported_as_an_error(make_app):
+    app = make_app("off")
+    app.backend.delay = 0.3  # connect takes ~1 s
+    app.screen.handle(inp.SELECT)
+    app.step([])
+    assert app.screen.view()["state"] == "connecting"
+    app.backend.scenario = "auth_failed"  # the pending connect will now fail
+    app.backend.last_error = {"code": "AUTH_FAILED", "message": "rejected"}
+    app.screen.handle(inp.SELECT)  # Cancel
+    settle(app, timeout=5)
+    assert app.message is None
