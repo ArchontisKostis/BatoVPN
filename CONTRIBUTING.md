@@ -47,13 +47,14 @@ The kill switch, routes and DNS changes stay inside the container, so a kill swi
 Read [docs/02-architecture.md](docs/02-architecture.md) first. In short:
 
 ```
-app/ (Python UI) → backend.py → bin/batovpn (CLI, JSON) → lib/{core,network,vpn}/ (core) → lib/providers/*.sh → Linux
+app/ (Python UI) → common/backend.py → bin/batovpn (CLI, JSON) → lib/{core,network,vpn}/ (core) → lib/providers/*.sh → Linux
 ```
 
 | Path | Responsibility |
 |---|---|
 | `app/main.py` | Game loop, screen stack, status polling |
-| `app/backend.py` | The **only** place the app talks to the system. `RealBackend` calls the CLI, `FakeBackend` fakes it |
+| `common/backend.py` | The **only** place the app talks to the system. `RealBackend` calls the CLI. Shared with the Remote API |
+| `common/fake_backend.py` | `FakeBackend`: same JSON keys as the CLI (`tests/shell/test_fake_matches_cli.py` checks) |
 | `app/jobs.py` | Runs slow calls on worker threads |
 | `app/input.py` | Buttons and keys → actions (tables, not logic) |
 | `app/theme.py` | Colors, fonts, sizes |

@@ -21,7 +21,7 @@ Design: the **Mobile app** page of the canvas. Architecture: [10](10-mobile-app.
 
 | Phase | Deliverable | Done when |
 |---|---|---|
-| **8 · Contract** | `docs/api/remote-v1.yaml`; CLI: `popups`, `login`, `name`, exit 7 busy, new `status` fields, `providers --json` `has_login`; `Backend` moved to `common/` | Existing tests pass; new CLI commands tested against the fake system |
+| **8 · Contract** ✓ | `docs/api/remote-v1.yaml`; CLI: `popups`, `login`, `name`, exit 7 busy, cancel on disconnect, new `status` fields, `providers --json` `has_login`; kill switch keeps mDNS; `Backend` moved to `common/`; `home_state()` with shared cases | Existing tests pass; new CLI commands tested against the fake system; `FakeBackend` keys checked against the CLI |
 | **9 · Remote API** | `remote/` with routes, jobs, LAN check, `--fake` mode | Every route tested against `FakeBackend`; responses validate against the contract; end-to-end connect against the fake system |
 | **10 · Pairing** | `pairing.py`, `batovpn remote …`, avahi file, `remote=on` started by `batovpn start` | Pair, unpair, expiry and five-tries tests; `curl` walk-through in the docs |
 | **11 · TV Phones screen** | `app/screens/phones.py`, Home tile, `Backend` pairing methods | Matches its board; pytest like the other screens |

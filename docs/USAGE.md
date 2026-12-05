@@ -159,15 +159,17 @@ batovpn connect                # last server; or: batovpn connect gr-99.protonvp
 batovpn disconnect             # the kill switch stays as it is
 batovpn killswitch on|off
 batovpn autoconnect on|off
+batovpn popups on|off          # popups on the TV
 batovpn servers                # * marks the current one
 batovpn providers
 batovpn provider generic
+printf 'USER\nPASS\n' | batovpn login proton   # save a login without editing auth.txt
 batovpn checks --json
 batovpn log --lines 30
 batovpn doctor                 # validates providers, server files and logins
 ```
 
-Exit codes: `0` ok · `3` no network · `4` login rejected · `5` still connecting · `6` provider or config problem.
+Exit codes: `0` ok · `3` no network · `4` login rejected · `5` still connecting · `6` provider or config problem · `7` already connecting (disconnect cancels it).
 
 **Locked out by the kill switch over SSH?** You're on the local network, so SSH still works: `batovpn killswitch off`.
 

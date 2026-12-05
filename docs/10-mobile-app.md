@@ -83,7 +83,7 @@ Connect takes up to 30 s, so it never blocks an HTTP request. This is the same j
 
 - **Polling, not push** (D-22). While the app is in front: status every 3 s, every 1 s while connecting, full status (IP, ping) every 15 s. In the background the app does nothing.
 - The TV app polls the CLI on the same schedule, so a change on the phone appears on the TV within 3 s, and the other way round.
-- Two remotes can act at once. The CLI makes that safe: settings are written atomically, and a second `connect` while one is running exits with the new code **7 · busy** (HTTP 409) instead of restarting the tunnel.
+- Two remotes can act at once. The CLI makes that safe: settings writes are atomic **and locked**, so two changes at once both stick; a second `connect` while one is running exits with code **7 · busy** (HTTP 409) instead of restarting the tunnel; a `disconnect` cancels a running connect ([04](04-backend-and-cli.md#the-command-batovpn)).
 - Popups still come from the tunnel hooks (D-14). Nothing changes there; a connect from the phone shows the same popup on the TV.
 
 ## Finding Batocera

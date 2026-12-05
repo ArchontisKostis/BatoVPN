@@ -4,6 +4,25 @@ All notable changes to BatoVPN. The format follows [Keep a Changelog](https://ke
 
 ## [Unreleased]
 
+### Fixed
+
+- **Cancel works at once.** Disconnecting while a connect is running stops it within a second, instead of showing Connecting… for up to 30 s. A disconnect during the wait for the network is no longer lost.
+- **One connect at a time.** A second `connect` or provider switch (app, SSH, boot service) exits with the new code 7 instead of restarting the tunnel under the first one.
+- If OpenVPN exits before the tunnel is up, connect fails at once instead of waiting for the timeout.
+- Two settings changed at the same moment both stick.
+- A provider switch that takes longer than expected shows a plain timeout message instead of a Python error (timeout raised from 60 to 90 s).
+- Picking a server while a connect is running now says so on Home instead of silently doing nothing.
+- With the kill switch on, link-local and multicast traffic (mDNS) on the local network still works.
+
+### Added
+
+- `batovpn popups on|off`, `batovpn name [NAME]`, and `batovpn login [ID]` (reads the login from stdin, writes `auth.txt` with mode 600).
+- `status --json` reports `name`, `popups` and `remote`; `providers --json` reports `has_login`.
+
+### Changed
+
+- The backend wrapper moved from `app/backend.py` to `common/` (`backend.py`, `fake_backend.py`), ready to be shared with the phone's Remote API. The release zip and `install.sh` include it.
+
 ## [0.1.1] - 2026-12-05
 
 ### Added

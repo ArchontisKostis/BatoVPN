@@ -7,7 +7,7 @@
 | Layer | Lives in | Responsibility | Talks to |
 |---|---|---|---|
 | **Batocera entry points** | `roms/ports/BatoVPN.sh`, `system/services/batovpn` | Start the app; start the VPN at boot | App, CLI |
-| **App** (Python, pygame) | `system/batovpn/app/` | Screens, controller input, drawing | CLI, only through `backend.py` |
+| **App** (Python, pygame) | `system/batovpn/app/` | Screens, controller input, drawing | CLI, only through `common/backend.py` |
 | **CLI** | `system/batovpn/bin/batovpn` | One command for everything; parses arguments, prints JSON | Core |
 | **Core** | `system/batovpn/lib/{core,network,vpn}/*.sh` | Generic VPN mechanics, one job per file | Providers, system |
 | **Providers** | `system/batovpn/lib/providers/*.sh` | Everything that differs between VPN services | Nothing above them |
@@ -20,12 +20,15 @@
 ```
 app/
 ├── main.py          starts pygame, runs the loop, owns the screen stack
-├── backend.py       Backend interface · RealBackend (calls the CLI) · FakeBackend
 ├── jobs.py          worker thread + result queue for slow calls
 ├── input.py         table: raw controller buttons → actions (select, back, refresh, up, down)
 ├── theme.py         colors, fonts, spacing from the design
 ├── screens/         home.py · provider.py · servers.py · logs.py
 └── widgets/         tile · toggle · button · hint_bar (plain draw functions)
+
+common/             shared with the Remote API (D-26)
+├── backend.py       Backend interface · BackendError · RealBackend (calls the CLI)
+└── fake_backend.py  FakeBackend: the same JSON keys as the CLI, checked by a test
 ```
 
 ### The loop (about 30 times a second)

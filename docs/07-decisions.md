@@ -115,5 +115,5 @@ A short record of each choice: what was decided, why, and what was rejected.
 **Decided:** `_batovpn._tcp` via avahi; a /24 sweep of `/v1/hello` when mDNS finds nothing; a typed address last. Each Batocera has a stable id, so a new DHCP address is found again without re-pairing.
 
 ### D-26 · `Backend` moves to `common/`
-**Decided:** `app/backend.py` becomes `common/backend.py`, used by the TV app and the Remote API.
+**Decided:** `app/backend.py` becomes `common/backend.py` (with `FakeBackend` in `common/fake_backend.py`), used by the TV app and the Remote API. **Done** on the way to v0.2.
 **Why:** both need exactly the same CLI wrapper and the same `FakeBackend`; a copy would drift.

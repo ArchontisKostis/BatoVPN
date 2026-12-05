@@ -6,7 +6,7 @@ The HTTP API the phone talks to. It runs on Batocera, port **8645**, only while 
 
 - JSON in, JSON out, UTF-8. Paths start with `/v1`.
 - Every route except `hello` and `pair/*` needs `Authorization: Bearer <token>`.
-- Requests from outside LAN ranges get `403 NOT_LAN` (127.0.0.0/8, 10/8, 172.16/12, 192.168/16, 169.254/16, fc00::/7, fe80::/10).
+- Requests from outside LAN ranges get `403 NOT_LAN`: loopback plus the kill switch's own LAN list (`KS_LAN_RANGES`/`KS_LAN_RANGES6` in `killswitch.sh`: 10/8, 172.16/12, 192.168/16, 169.254/16, fc00::/7, fe80::/10; multicast never sends requests). One list, so the API never accepts what the kill switch would block, or the other way round.
 - Each route maps to **one** fixed `Backend` method, so to one fixed `batovpn` argument list. Values from the request are checked against a pattern (`^[A-Za-z0-9._-]{1,64}$` for server and provider ids) and passed as separate arguments, never through a shell.
 - Responses are exactly what the CLI prints with `--json`. The API adds nothing and keeps no state of its own about the VPN.
 
@@ -16,19 +16,19 @@ The HTTP API the phone talks to. It runs on Batocera, port **8645**, only while 
 |---|---|---|---|---|
 | GET | `/v1/hello` | – | `version`, settings | `{service:"batovpn", id, name, version, api:[1], pairing:false}` |
 | POST | `/v1/pair/request` | – | `pairing.request()` → popup | `202 {expires_in:120}` |
-| POST | `/v1/pair/confirm` | – | `pairing.confirm(code, phone)` | `{token, device:{id,name}}` |
+| POST | `/v1/pair/confirm` | – | `pairing.confirm(code, phone)` | `{token, phone_id, device}` (`device` is the `hello` document) |
 | GET | `/v1/status?fast=1` | ✓ | `status --json [--fast]` | the status document ([02](02-architecture.md#the-contract-between-app-and-backend)) plus `name`, `popups`, `remote` |
 | POST | `/v1/connect` `{server?}` | ✓ | `connect [SERVER]` in a job | `202 {job}` |
 | POST | `/v1/disconnect` | ✓ | `disconnect` | `204` (also cancels a connect) |
 | GET | `/v1/jobs/{id}` | ✓ | – | `{state: running·done·failed, error?}` |
 | PUT | `/v1/killswitch` `{on}` | ✓ | `killswitch on·off` | `204` |
 | PUT | `/v1/autoconnect` `{on}` | ✓ | `autoconnect on·off` | `204` |
-| PUT | `/v1/popups` `{on}` | ✓ | `popups on·off` **new** | `204` |
+| PUT | `/v1/popups` `{on}` | ✓ | `popups on·off` | `204` |
 | GET | `/v1/servers?ping=1` | ✓ | `servers --json [--ping]` | list |
 | PUT | `/v1/server` `{id}` | ✓ | `server ID` | `204` |
 | GET | `/v1/providers` | ✓ | `providers --json` | list, with `needs_login` and `has_login` |
 | PUT | `/v1/provider` `{id}` | ✓ | `provider ID` in a job | `202 {job}` |
-| PUT | `/v1/providers/{id}/login` `{username,password}` | ✓ | `login ID` **new**, both lines on stdin | `204` |
+| PUT | `/v1/providers/{id}/login` `{username,password}` | ✓ | `login ID`, both lines on stdin | `204` |
 | GET | `/v1/checks` | ✓ | `checks --json` | list |
 | GET | `/v1/log?lines=50` | ✓ | `log --lines N` | `{lines:[…]}` (max 200) |
 | GET | `/v1/phones` | ✓ | `pairing.phones()` | `[{id,name,paired_at,last_seen,this:true?}]` |
@@ -45,7 +45,7 @@ Every error is `{"error": {"code": "…", "message": "…"}}`. The message is th
 | 4 | 422 | `LOGIN_REJECTED` | message, link to Provider |
 | 5 | 504 | `TIMEOUT` | message, link to Checks |
 | 6 | 409 | `CONFIG` | message, link to Checks |
-| 7 **new** | 409 | `BUSY` | "Already connecting" |
+| 7 | 409 | `BUSY` | "Already connecting" |
 | – | 401 | `UNPAIRED` | "This phone was unpaired", back to Welcome for this Batocera |
 | – | 403 | `NOT_LAN` | – |
 | – | 410 | `CODE_EXPIRED` | Pair: "The code expired, ask for a new one" |
@@ -54,7 +54,7 @@ Every error is `{"error": {"code": "…", "message": "…"}}`. The message is th
 
 ## CLI additions
 
-Small, and each one is useful from SSH too.
+Small, and each one is useful from SSH too. Done (phase 8): `popups`, `login`, `name`, exit 7, the `status` and `providers` fields. To do (phase 10): `remote …`.
 
 | Command | Why |
 |---|---|
@@ -64,7 +64,7 @@ Small, and each one is useful from SSH too.
 | `batovpn remote on\|off\|status` | Phone control |
 | `batovpn remote pair-code [--json]` | Start pairing from the TV; prints the code and seconds left |
 | `batovpn remote phones [--json]`, `remote unpair ID` | For the TV Phones screen and SSH |
-| exit code **7 · busy** | A connect is already running (`/tmp/batovpn/connect.pid` alive) |
+| exit code **7 · busy** | A connect or provider switch is already running (`/tmp/batovpn/connect.lock` held by a live process); `disconnect` cancels it |
 | `status --json` adds `name`, `popups`, `remote:{enabled, phones}` | One read fills the phone's Home and Settings |
 | `providers --json` adds `has_login` | Provider board: "login saved" |
 
@@ -78,8 +78,7 @@ system/batovpn/config/remote/
 └── phones.json    [{id, name, token_sha256, paired_at, last_seen}]   mode 600
 /tmp/batovpn/
 ├── remote.pid     the running API
-├── pair.json      the current code, its expiry and tries left      mode 600
-└── jobs/          finished job results, kept for 10 minutes
+└── pair.json      the current code, its expiry and tries left      mode 600
 /etc/avahi/services/batovpn.service   written on every start (RAM)
 ```
 
@@ -91,7 +90,7 @@ system/batovpn/config/remote/
 | `server.py` | `ThreadingHTTPServer`, LAN check, JSON parsing, size limit (16 KB), error envelope |
 | `routes.py` | The route table above as data: method, path pattern, auth yes/no, handler |
 | `handlers.py` | One short function per route: validate, call `Backend`, shape the reply |
-| `jobs.py` | Runs long calls (`connect`, `provider`) on a worker thread; results by id |
+| `jobs.py` | Runs long calls (`connect`, `provider`) on a worker thread; results by id, in memory (the API is one process; if it restarts, the phone falls back to reading status) |
 | `pairing.py` | Codes, attempts, tokens, `phones.json`; constant-time comparisons |
 | `discovery.py` | Writes and removes the avahi service file; data for `/v1/hello` |
 | `cli.py` | `batovpn remote …` subcommands |

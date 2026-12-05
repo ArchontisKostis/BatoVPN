@@ -7,13 +7,16 @@ One entry point for the app, the boot service and you over SSH.
 | Command | Does | Output |
 |---|---|---|
 | `batovpn status [--json]` | Gathers the full state | Text, or the JSON contract from [Architecture](02-architecture.md) |
-| `batovpn connect [server]` | Connects to the given or last server of the active provider | Exit code + message |
-| `batovpn disconnect` | Stops the tunnel and restores DNS. **Leaves the kill switch as it is** | Exit code |
+| `batovpn connect [server]` | Connects to the given or last server of the active provider. One at a time: a second one exits 7 | Exit code + message |
+| `batovpn disconnect` | Stops the tunnel and restores DNS, and cancels a connect that is still running. **Leaves the kill switch as it is** | Exit code |
 | `batovpn killswitch on\|off` | Saves the setting and applies or removes the rules **immediately**, VPN running or not. The only command that lifts the kill switch | Exit code |
 | `batovpn autoconnect on\|off` | Saves the setting used at boot | Exit code |
+| `batovpn popups on\|off` | Turns the TV popups on or off (on by default) | Exit code |
+| `batovpn name [NAME]` | Prints or sets the name phones show for this Batocera (default: the hostname) | Name |
 | `batovpn servers [--json]` | Lists the active provider's servers with metadata | List or JSON |
 | `batovpn providers [--json]` | Lists providers found on disk | List or JSON |
 | `batovpn provider <id>` | Switches provider (disconnects first) | Exit code |
+| `batovpn login [id]` | Saves a provider login: username and password as two lines on stdin, so they never show in `ps`. Written atomically, mode 600 | Exit code |
 | `batovpn ping [server]` | Measures latency to one or all servers | ms |
 | `batovpn checks [--json]` | Runs the troubleshooting checks in order | Pass or fail per check |
 | `batovpn log [--lines N]` | Last lines of `vpn.log`, with provider explanations | Text |
@@ -23,7 +26,14 @@ One entry point for the app, the boot service and you over SSH.
 | `batovpn migrate` | Moves the earlier manual setup in (also runs automatically) | Report |
 | `batovpn start` / `stop` | Used only by the boot service | |
 
-**Exit codes:** `0` ok · `2` bad usage · `3` no network · `4` login rejected · `5` timeout · `6` provider or config problem.
+**Exit codes:** `0` ok · `2` bad usage · `3` no network · `4` login rejected · `5` timeout · `6` provider or config problem · `7` busy (a connect or provider switch is already running).
+
+**Several callers at once.** The TV app, phones, SSH and the boot service can all run commands at the same time:
+
+- `connect` and `provider` take a lock (`/tmp/batovpn/connect.lock`, holding the pid). A second one exits **7** instead of restarting the tunnel. A lock left by a crashed process is taken over.
+- `disconnect` cancels a running connect: it leaves `/tmp/batovpn/connect.cancel`, which `connect` checks before starting OpenVPN and right after waiting for it. A cancelled connect exits 0 with `connect cancelled`.
+- Settings writes take a short lock too, so two remotes changing different settings at once both keep their change.
+- If OpenVPN exits before the tunnel is up (and it wasn't a cancel), `connect` fails at once with **6** instead of waiting for the timeout.
 
 ## Core scripts (`lib/`)
 
@@ -49,6 +59,8 @@ server.proton=gr-99
 server.generic=office
 killswitch=on
 autoconnect=on
+popups=on
+name=Living room
 ```
 
 One readable file replaces the earlier flag files (`killswitch.on`).
@@ -61,12 +73,13 @@ A dedicated chain is inserted first in `OUTPUT`. In order:
 |---|---|
 | `lo` | Local processes talking to each other (ES popups on :1234) |
 | `tun+` | Everything inside the tunnel |
-| `192.168.0.0/16`, `172.16.0.0/12`, `10.0.0.0/8` | Local network: file share, controllers, Parsec on LAN |
+| `192.168.0.0/16`, `172.16.0.0/12`, `10.0.0.0/8`, `169.254.0.0/16` | Local network: file share, controllers, Parsec on LAN, phones |
+| `224.0.0.0/4` | Multicast, so mDNS keeps working and phones can find Batocera while the internet is blocked. Routers don't forward it to the internet |
 | UDP 67–68 | DHCP, so Wi-Fi can still get an address |
 | The provider server IPs (`remote` lines) | So the tunnel itself can be built |
 | **everything else → DROP** | No leaks |
 
-IPv6 gets the same treatment (`lo`, `tun+`, link-local, then DROP).
+IPv6 gets the same treatment (`lo`, `tun+`, link-local `fe80::/10`, unique-local `fc00::/7`, link-local multicast `ff02::/16`, then DROP). These ranges are `KS_LAN_RANGES` and `KS_LAN_RANGES6` in `killswitch.sh`; the Remote API's LAN check uses the same list.
 
 **Order on connect:** kill switch (if enabled) → OpenVPN → wait for `tun0` → DNS → popup.
 **Order on disconnect:** OpenVPN off → DNS restored → popup. **The kill switch is not touched.**

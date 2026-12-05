@@ -334,9 +334,9 @@ components:
       properties:
         id: {type: string}
         label: {type: string}
+        description: {type: string}
         active: {type: boolean}
         servers: {type: integer}
-        dns: {type: [string, "null"]}
         needs_login: {type: boolean}
         has_login: {type: boolean}
 

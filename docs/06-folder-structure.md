@@ -25,7 +25,7 @@ Batocera only looks in two places: `roms/ports/` for the menu and `system/servic
     │       ├── generic.sh       any .ovpn
     │       └── proton.sh        Proton overrides
     ├── app/                     the Python UI (TV)
-    ├── common/                  backend.py: the CLI wrapper used by app/ and remote/   (v0.2)
+    ├── common/                  backend.py, fake_backend.py: the CLI wrapper used by app/ and remote/
     ├── remote/                  the API for the phone, only runs with remote=on      (v0.2)
     ├── install.sh               SSH install, update, uninstall
     ├── VERSION
@@ -38,7 +38,8 @@ Batocera only looks in two places: `roms/ports/` for the menu and `system/servic
     │   └── generic/             any other .ovpn
     └── logs/vpn.log
 /tmp/batovpn/                    runtime only: prepared .ovpn, DNS backup,
-                                 remote.pid, pair.json, connect.pid (v0.2)
+                                 connect.lock, connect.cancel, settings.lock,
+                                 remote.pid, pair.json (v0.2)
 ```
 
 From Windows the same folder is at `\\BATOCERA\share\system\batovpn\`.
@@ -75,7 +76,7 @@ batovpn/
 │   ├── main.py  jobs.py  input.py  theme.py
 │   ├── screens/                  home · provider · servers · logs · phones (v0.2)
 │   └── widgets/                  tile · toggle · button · hint_bar
-├── common/                       backend.py (moved from app/, v0.2)
+├── common/                       backend.py · fake_backend.py (moved from app/)
 ├── remote/                       Remote API for the phone (v0.2), see 11-remote-api.md
 │   ├── __main__.py  server.py  routes.py  handlers.py
 │   └── jobs.py  pairing.py  discovery.py  cli.py
