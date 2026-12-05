@@ -1,0 +1,7 @@
+# Batocera runs these files on Linux: always keep LF line endings,
+# even when the repo is cloned on Windows.
+* text=auto eol=lf
+*.png binary
+*.ttf binary
+*.pdf binary
+*.zip binary

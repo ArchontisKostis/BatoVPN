@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+
+# Build output
+dist/
+build/
+
+# Local secrets and server files must never be committed
+auth.txt
+*.ovpn
+!tests/fixtures/**/*.ovpn
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
