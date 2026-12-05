@@ -256,7 +256,7 @@ main() {
   local cmd=${1:-help}
   shift || true
   config_init
-  if migrate_needed; then migrate_run >/dev/null 2>&1 || true; fi
+  if [ "$cmd" != migrate ] && migrate_needed; then migrate_run >/dev/null 2>&1 || true; fi
   provider_load
   case $cmd in
     status) cmd_status "$@" ;;
