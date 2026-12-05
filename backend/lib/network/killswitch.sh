@@ -7,7 +7,11 @@
 # drops and failed connects leave them in place.
 
 KS_CHAIN="BATOVPN_KS"
-KS_LAN_RANGES=("192.168.0.0/16" "172.16.0.0/12" "10.0.0.0/8")
+# The local network stays reachable: private ranges, link-local, and multicast
+# (mDNS on 224.0.0.251, so phones can still find Batocera while it's blocked;
+# routers don't forward it to the internet).
+KS_LAN_RANGES=("192.168.0.0/16" "172.16.0.0/12" "10.0.0.0/8" "169.254.0.0/16" "224.0.0.0/4")
+KS_LAN_RANGES6=("fe80::/10" "fc00::/7" "ff02::/16")
 
 # ks_remote_hosts: VPN server addresses the tunnel must be allowed to reach.
 # Hostnames are resolved now, while DNS still works.
@@ -56,7 +60,9 @@ ks_on() {
     ip6tables -F "$KS_CHAIN"
     ip6tables -A "$KS_CHAIN" -o lo -j ACCEPT
     ip6tables -A "$KS_CHAIN" -o tun+ -j ACCEPT
-    ip6tables -A "$KS_CHAIN" -d fe80::/10 -j ACCEPT
+    for range in "${KS_LAN_RANGES6[@]}"; do
+      ip6tables -A "$KS_CHAIN" -d "$range" -j ACCEPT
+    done
     ip6tables -A "$KS_CHAIN" -j DROP
     ip6tables -C OUTPUT -j "$KS_CHAIN" >/dev/null 2>&1 || ip6tables -I OUTPUT 1 -j "$KS_CHAIN"
   fi

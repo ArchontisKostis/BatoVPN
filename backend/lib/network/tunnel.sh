@@ -46,13 +46,18 @@ tunnel_start() {
     --down "/bin/bash $HOOKS_DIR/down.sh"
 }
 
-# tunnel_wait SECONDS: 0 when the tunnel is up, 4 on rejected login, 5 on timeout.
+# tunnel_wait SECONDS: 0 when the tunnel is up, 4 on rejected login, 5 on
+# timeout, 1 when OpenVPN stopped (a disconnect, or it exited on its own).
 tunnel_wait() {
   local max=$1 waited=0
   while [ "$waited" -lt "$max" ]; do
     tunnel_up && return 0
     if grep -q 'AUTH_FAILED' "$LOG_FILE" 2>/dev/null; then
       return 4
+    fi
+    if ! tunnel_running; then
+      grep -q 'AUTH_FAILED' "$LOG_FILE" 2>/dev/null && return 4
+      return 1
     fi
     sleep 1
     waited=$((waited + 1))

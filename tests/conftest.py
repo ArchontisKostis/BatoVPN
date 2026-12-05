@@ -9,6 +9,7 @@ import json
 import os
 import shutil
 import subprocess
+import time
 from pathlib import Path
 
 import pytest
@@ -56,6 +57,17 @@ class Sandbox:
         if check and proc.returncode != 0:
             raise AssertionError(f"batovpn {' '.join(args)} failed ({proc.returncode}): {proc.stderr}")
         return proc
+
+    def spawn(self, *args):
+        """Start a command in the background (e.g. a connect to cancel)."""
+        return subprocess.Popen(["bash", str(CLI), *args], env=self.env, stdout=subprocess.PIPE,
+                                stderr=subprocess.PIPE, text=True)
+
+    def wait_for(self, path, timeout=10):
+        deadline = time.time() + timeout
+        while not path.exists():
+            assert time.time() < deadline, f"{path.name} never appeared"
+            time.sleep(0.05)
 
     def json(self, *args):
         return json.loads(self.run(*args, check=True).stdout)

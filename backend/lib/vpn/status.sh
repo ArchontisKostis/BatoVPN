@@ -63,8 +63,24 @@ status_json() {
   printf '"killswitch":{"enabled":%s,"active":%s},' \
     "$(setting_on killswitch && echo true || echo false)" "$(ks_active && echo true || echo false)"
   printf '"autoconnect":%s,' "$(setting_on autoconnect && echo true || echo false)"
-  printf '"last_error":%s' "$error"
+  printf '"last_error":%s,' "$error"
+  printf '"name":%s,' "$(json_str "$(device_name)")"
+  printf '"popups":%s,' "$(setting_on popups && echo true || echo false)"
+  printf '"remote":{"enabled":%s,"phones":%s}' \
+    "$(setting_on remote && echo true || echo false)" "$(phone_count)"
   printf '}\n'
+}
+
+# device_name: what phones call this Batocera; the hostname unless renamed.
+device_name() {
+  setting_get name "$(uname -n)"
+}
+
+# phone_count: paired phones (phones.json is written by the Remote API).
+phone_count() {
+  local n
+  n=$(grep -o '"token_sha256"' "$PHONES_FILE" 2>/dev/null | wc -l | tr -d ' ')
+  echo "${n:-0}"
 }
 
 status_text() {

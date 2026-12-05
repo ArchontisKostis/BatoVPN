@@ -57,7 +57,7 @@ provider_needs_login() {
   provider_info | grep -q '"needs_login":[[:space:]]*true'
 }
 
-# providers_json: [{"id":…,"label":…,"needs_login":…,"servers":N,"active":bool}, …]
+# providers_json: [{"id":…,"label":…,"needs_login":…,"servers":N,"active":bool,"has_login":bool}, …]
 providers_json() {
   local active id first=1 info count
   active=$(setting_get provider)
@@ -72,7 +72,9 @@ providers_json() {
     [ $first -eq 1 ] || printf ','
     first=0
     printf '%s' "${info%\}}"
-    printf ',"servers":%s,"active":%s}' "$count" "$( [ "$id" = "$active" ] && echo true || echo false)"
+    printf ',"servers":%s,"active":%s,"has_login":%s}' "$count" \
+      "$( [ "$id" = "$active" ] && echo true || echo false)" \
+      "$( [ -s "$(provider_auth_file "$id")" ] && echo true || echo false)"
   done
   printf ']\n'
 }

@@ -3,7 +3,8 @@
 # Run `batovpn help` for the list of commands.
 #
 # Exit codes: 0 ok · 2 bad usage · 3 no network · 4 login rejected ·
-#             5 timeout · 6 provider or config problem
+#             5 timeout · 6 provider or config problem ·
+#             7 busy (a connect or provider switch is already running)
 
 set -u
 
@@ -30,10 +31,14 @@ Usage: batovpn <command> [options]
   disconnect                   stop the VPN (the kill switch stays as it is)
   killswitch on|off            block internet unless the VPN is up
   autoconnect on|off           connect at boot
+  popups on|off                popups on the TV for connects, drops and errors
+  name [NAME]                  the name phones show for this Batocera
   servers [--json] [--ping]    the active provider's servers
   server SERVER                remember SERVER without connecting
   providers [--json]           providers found on disk
   provider ID                  switch provider (reconnects if connected)
+  login [ID]                   save a provider login: username and password
+                               as two lines on stdin
   checks [--json]              troubleshooting checks
   log [--lines N]              end of the VPN log, with explanations
   save-log                     copy the log next to the settings for viewing on a PC
@@ -60,8 +65,22 @@ cmd_status() {
   fi
 }
 
+# connect_cancelled: a disconnect arrived while this connect was running.
+connect_cancelled() {
+  [ -f "$CONNECT_CANCEL" ]
+}
+
+# connect_abort: undo a cancelled connect, quietly, and report it.
+connect_abort() {
+  touch "$DISCONNECT_MARKER"
+  tunnel_stop
+  dns_restore
+  echo "connect cancelled"
+}
+
 cmd_connect() {
   local server=${1:-} rc
+  rm -f "$CONNECT_CANCEL"
   server=${server:-$(server_current)}
   [ -n "$server" ] || die 6 "no server files in $(servers_dir)"
   server_exists "$server" || die 6 "server '$server' not found in $(servers_dir)"
@@ -74,6 +93,7 @@ cmd_connect() {
     ks_refresh
     die 3 "no network, connect Wi-Fi or Ethernet first"
   fi
+  if connect_cancelled; then echo "connect cancelled"; return 0; fi
 
   if tunnel_running; then
     touch "$DISCONNECT_MARKER"
@@ -84,12 +104,20 @@ cmd_connect() {
   server_remember "$server"
   rm -f "$DISCONNECT_MARKER"
   ks_refresh
+  # ponytail: a disconnect landing between this check and tunnel_start is
+  # caught right after tunnel_wait instead, once the tunnel has been tried.
+  if connect_cancelled; then echo "connect cancelled"; return 0; fi
 
   tunnel_start "$ACTIVE_CONFIG" || die 6 "openvpn failed to start, see $LOG_FILE"
   tunnel_wait "$CONNECT_TIMEOUT"
   rc=$?
+  if connect_cancelled; then
+    connect_abort
+    return 0
+  fi
   case $rc in
     0) echo "connected to $server" ;;
+    1) die 6 "openvpn stopped before the tunnel came up, see $LOG_FILE" ;;
     4)
       touch "$DISCONNECT_MARKER"
       tunnel_stop
@@ -101,7 +129,7 @@ cmd_connect() {
 }
 
 cmd_disconnect() {
-  touch "$DISCONNECT_MARKER"
+  touch "$DISCONNECT_MARKER" "$CONNECT_CANCEL"
   local was_running=1
   tunnel_running || was_running=0
   tunnel_stop
@@ -177,6 +205,34 @@ cmd_provider() {
   if [ $was_on -eq 1 ]; then cmd_connect; fi
 }
 
+cmd_name() {
+  if [ -z "${1:-}" ]; then
+    device_name
+    return
+  fi
+  [[ $1 =~ ^[[:print:]]{1,64}$ ]] || die 2 "usage: batovpn name NAME (1 to 64 printable characters)"
+  setting_set name "$1"
+  echo "name $1"
+}
+
+# cmd_login [ID]: two lines on stdin, so the password never shows in `ps`.
+cmd_login() {
+  local id=${1:-$ACTIVE_PROVIDER} user="" pass="" file tmp
+  provider_exists "$id" || die 6 "provider '$id' not found in $PROVIDERS_DIR"
+  IFS= read -r user || true
+  IFS= read -r pass || true
+  user=${user%$'\r'}
+  pass=${pass%$'\r'}
+  [ -n "$user" ] && [ -n "$pass" ] || die 2 "usage: printf 'USERNAME\nPASSWORD\n' | batovpn login [ID]"
+  file=$(provider_auth_file "$id")
+  mkdir -p "$(dirname "$file")"
+  tmp=$(mktemp "$(dirname "$file")/.auth.XXXXXX")
+  chmod 600 "$tmp"
+  printf '%s\n%s\n' "$user" "$pass" >"$tmp"
+  mv "$tmp" "$file"
+  echo "login saved for $id"
+}
+
 cmd_log() {
   local n=12
   if [ "${1:-}" = "--lines" ] && [ -n "${2:-}" ]; then n=$2; fi
@@ -247,7 +303,7 @@ cmd_start() {
 }
 
 cmd_stop() {
-  touch "$DISCONNECT_MARKER"
+  touch "$DISCONNECT_MARKER" "$CONNECT_CANCEL"
   tunnel_stop
   dns_restore
 }
@@ -259,10 +315,19 @@ main() {
   if [ "$cmd" != migrate ] && migrate_needed; then migrate_run >/dev/null 2>&1 || true; fi
   provider_load
   case $cmd in
+    connect | provider)
+      # One at a time, across the TV app, phones, SSH and the boot service.
+      lock_acquire connect 1 || die 7 "already connecting; wait, or disconnect to cancel"
+      trap 'lock_release connect' EXIT
+      ;;
+  esac
+  case $cmd in
     status) cmd_status "$@" ;;
     connect) cmd_connect "$@" ;;
     disconnect) cmd_disconnect ;;
-    killswitch | autoconnect) cmd_onoff "$cmd" "$@" ;;
+    killswitch | autoconnect | popups) cmd_onoff "$cmd" "$@" ;;
+    name) cmd_name "$@" ;;
+    login) cmd_login "$@" ;;
     servers) cmd_servers "$@" ;;
     server) cmd_server "$@" ;;
     providers) cmd_providers "$@" ;;

@@ -12,6 +12,7 @@ notify() {
   local message=$1
   log_line "notify: $message"
   [ "${BATOVPN_NO_NOTIFY:-0}" = "1" ] && return 0
+  setting_on popups || return 0
   curl -s -m 2 --data-binary "$message" "$BATOVPN_ES_URL/notify" >/dev/null 2>&1 || return 1
 }
 

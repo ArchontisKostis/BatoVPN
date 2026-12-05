@@ -19,8 +19,10 @@ ACTIVE_CONFIG="$BATOVPN_RUN/active.ovpn"
 PID_FILE="$BATOVPN_RUN/openvpn.pid"
 CONNECTED_AT_FILE="$BATOVPN_RUN/connected_at"
 DISCONNECT_MARKER="$BATOVPN_RUN/disconnect.requested"
+CONNECT_CANCEL="$BATOVPN_RUN/connect.cancel"
 DNS_BACKUP="$BATOVPN_RUN/resolv.conf.bak"
 PROVIDER_ERROR_FILE="$BATOVPN_RUN/provider.error"
+PHONES_FILE="$CONFIG_DIR/remote/phones.json"
 
 RESOLV_CONF="${BATOVPN_RESOLV_CONF:-/etc/resolv.conf}"
 
@@ -29,6 +31,8 @@ declare -A SETTING_DEFAULTS=(
   [provider]=generic
   [killswitch]=off
   [autoconnect]=off
+  [popups]=on
+  [remote]=off
 )
 
 config_init() {
@@ -46,14 +50,44 @@ setting_get() {
   printf '%s\n' "${value:-$default}"
 }
 
-# setting_set KEY VALUE: replace or append, written atomically.
+# setting_set KEY VALUE: replace or append, written atomically. The lock keeps
+# two remotes (TV and phone) that change different keys at once from losing
+# one of the changes.
 setting_set() {
-  local key=$1 value=$2 tmp
+  local key=$1 value=$2 tmp locked=0
   config_init
+  # ponytail: after 5 s the write goes ahead unlocked rather than failing a toggle.
+  if lock_acquire settings 50; then locked=1; else log_line "settings lock busy, writing anyway"; fi
   tmp=$(mktemp "$CONFIG_DIR/.settings.XXXXXX")
   tr -d '\r' <"$SETTINGS_FILE" | grep -vE "^${key//./\\.}=" >"$tmp" || true
   printf '%s=%s\n' "$key" "$value" >>"$tmp"
   mv "$tmp" "$SETTINGS_FILE"
+  [ $locked -eq 0 ] || lock_release settings
+}
+
+# lock_acquire NAME [TRIES]: take $BATOVPN_RUN/NAME.lock for this process.
+# Tries every 0.1 s (default 50, i.e. 5 s; 1 = don't wait). A lock whose owner
+# has died is taken over, so a crash never leaves it stuck. Plain files instead
+# of flock(1), which Batocera may not have.
+lock_acquire() {
+  local file="$BATOVPN_RUN/$1.lock" tries=${2:-50} owner me=${BASHPID:-$$}
+  while :; do
+    if (set -o noclobber; echo "$me" >"$file") 2>/dev/null; then
+      return 0
+    fi
+    owner=$(cat "$file" 2>/dev/null)
+    if [ -n "$owner" ] && ! kill -0 "$owner" 2>/dev/null; then
+      rm -f "$file"
+      continue
+    fi
+    tries=$((tries - 1))
+    [ "$tries" -gt 0 ] || return 1
+    sleep 0.1
+  done
+}
+
+lock_release() {
+  rm -f "$BATOVPN_RUN/$1.lock"
 }
 
 # setting_on KEY: true when the setting is "on".
