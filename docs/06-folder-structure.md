@@ -23,17 +23,21 @@ Batocera only looks in two places: `roms/ports/` for the menu and `system/servic
     │   └── providers/
     │       ├── generic.sh       any .ovpn
     │       └── proton.sh        Proton overrides
-    ├── app/                     the Python UI
+    ├── app/                     the Python UI (TV)
+    ├── common/                  backend.py: the CLI wrapper used by app/ and remote/   (v0.2)
+    ├── remote/                  the API for the phone, only runs with remote=on      (v0.2)
     ├── install.sh               SSH install, update, uninstall
     ├── VERSION
     ├── config/
     │   ├── settings.conf        provider, servers, killswitch, autoconnect
-    │   └── providers/proton/auth.txt   login, kept apart
+    │   ├── providers/proton/auth.txt   login, kept apart
+    │   └── remote/              id, phones.json (token hashes)                     (v0.2)
     ├── servers/
     │   ├── proton/              Proton .ovpn files
     │   └── generic/             any other .ovpn
     └── logs/vpn.log
-/tmp/batovpn/                    runtime only: prepared .ovpn, DNS backup
+/tmp/batovpn/                    runtime only: prepared .ovpn, DNS backup,
+                                 remote.pid, pair.json, connect.pid (v0.2)
 ```
 
 From Windows the same folder is at `\\BATOCERA\share\system\batovpn\`.
@@ -47,6 +51,7 @@ From Windows the same folder is at `\\BATOCERA\share\system\batovpn\`.
 | `config/settings.conf` | A setting is toggled | App or CLI |
 | `config/providers/*/auth.txt` | A login changes | Maintainer |
 | `servers/*/` | Server files are added | Maintainer |
+| `config/remote/` | A phone is paired or unpaired | Remote API |
 | `logs/` | Every connect | OpenVPN |
 | `/tmp/batovpn/` | Every connect; wiped on reboot | Core |
 
@@ -65,18 +70,30 @@ batovpn/
 │       ├── provider.sh
 │       ├── hooks/*.sh
 │       └── providers/*.sh
-├── app/
-│   ├── main.py  backend.py  jobs.py  input.py  theme.py
-│   ├── screens/                  home · provider · servers · logs
+├── app/                          TV app (pygame)
+│   ├── main.py  jobs.py  input.py  theme.py
+│   ├── screens/                  home · provider · servers · logs · phones (v0.2)
 │   └── widgets/                  tile · toggle · button · hint_bar
+├── common/                       backend.py (moved from app/, v0.2)
+├── remote/                       Remote API for the phone (v0.2), see 11-remote-api.md
+│   ├── __main__.py  server.py  routes.py  handlers.py
+│   └── jobs.py  pairing.py  discovery.py  cli.py
+├── mobile/                       phone app, React Native + Expo (v0.2), see 12-mobile-client.md
+│   ├── app/                      one file per screen
+│   └── src/                      api · devices · state · ui
+├── design/                       tokens.json + fonts, shared by app/ and mobile/ (v0.2)
 ├── integration/                  the two shims
 ├── scripts/
 │   ├── install.sh                install, update, uninstall over SSH
 │   ├── get.sh                    download the latest release and run its install.sh
 │   ├── package.sh                build the zip for the share
 │   └── screenshots.py            regenerate the docs screenshots
-├── tests/                        pytest: backend against fake system tools, app with FakeBackend
-├── .github/workflows/ci.yml      lint, test, package
+├── tests/                        pytest: backend against fake system tools, app with FakeBackend,
+│                                 remote/ against FakeBackend and the fake system (v0.2)
+├── .github/workflows/
+│   ├── build.yml                 reusable: lint, test, package; mobile: typecheck, lint, jest (v0.2)
+│   ├── ci.yml                    runs build on pushes to main and on pull requests
+│   └── release.yml               on a v* tag: runs build, then publishes the GitHub release
 └── CONTRIBUTING.md
 ```
 

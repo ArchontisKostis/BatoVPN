@@ -14,6 +14,8 @@
 | Architecture, providers, folders | **Designed**, see the docs below |
 | App + CLI + provider plugins | **Built (v0.1.0)**, tested against a simulated system; on-device testing next, see [Roadmap](09-roadmap.md) |
 | Usage guide | [USAGE.md](USAGE.md) |
+| Mobile app (12 screens) | **Designed**, see the Mobile app page of the canvas |
+| Remote API, pairing, mobile client | **Planned (v0.2)**, see 10 to 12 below |
 
 ## Documents
 
@@ -28,6 +30,10 @@
 | 07 | [Decisions](07-decisions.md) | Which choices were made, and which were rejected? |
 | 08 | [Setup history](08-setup-history.md) | What was done by hand so far, and what we learned |
 | 09 | [Roadmap](09-roadmap.md) | Build order, open questions, risks |
+| 10 | [Mobile app: architecture](10-mobile-app.md) | How does a phone control BatoVPN, and how is it kept safe? |
+| 11 | [Remote API](11-remote-api.md) | Which requests does Batocera answer, and what does each one run? |
+| 12 | [Mobile client](12-mobile-client.md) | How is the phone app built and organised? |
+| — | [API contract](api/remote-v1.yaml) | The OpenAPI file the phone types come from |
 | — | [Usage guide](USAGE.md) | How to install and use BatoVPN |
 
 ## In one picture
@@ -51,3 +57,6 @@ Each layer only talks to the one below it. Anything that differs between VPN ser
 | **DNS leak** | Site-name lookups going to your ISP even though traffic goes through the VPN |
 | **Provider** | A VPN service (Proton, generic OpenVPN, …), implemented as one plugin file |
 | **Shim** | A one-line file that only forwards to the real code |
+| **Remote API** | The small web server on Batocera that the phone app talks to (port 8645) |
+| **Pairing** | Typing the code shown on the TV into the phone once, so Batocera trusts that phone |
+| **mDNS** | How devices on a home network announce themselves (`batocera.local`) |

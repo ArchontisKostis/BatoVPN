@@ -1,0 +1,359 @@
+openapi: 3.1.0
+info:
+  title: BatoVPN Remote API
+  version: "1"
+  description: >
+    LAN-only API on Batocera (port 8645) used by the BatoVPN mobile app.
+    Every route maps to one fixed `batovpn` CLI call. See docs/11-remote-api.md.
+servers:
+  - url: http://{host}:8645
+    variables:
+      host: {default: batocera.local}
+security:
+  - token: []
+tags:
+  - {name: discovery}
+  - {name: pairing}
+  - {name: vpn}
+  - {name: servers}
+  - {name: troubleshooting}
+  - {name: phones}
+
+paths:
+  /v1/hello:
+    get:
+      tags: [discovery]
+      security: []
+      operationId: hello
+      responses:
+        "200": {description: Who this is, content: {application/json: {schema: {$ref: "#/components/schemas/Hello"}}}}
+
+  /v1/pair/request:
+    post:
+      tags: [pairing]
+      security: []
+      operationId: requestPairing
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: "#/components/schemas/PairRequest"}}}
+      responses:
+        "202": {description: Code shown on the TV, content: {application/json: {schema: {$ref: "#/components/schemas/PairPending"}}}}
+        "429": {$ref: "#/components/responses/Error"}
+
+  /v1/pair/confirm:
+    post:
+      tags: [pairing]
+      security: []
+      operationId: confirmPairing
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: "#/components/schemas/PairConfirm"}}}
+      responses:
+        "200": {description: Paired, content: {application/json: {schema: {$ref: "#/components/schemas/Paired"}}}}
+        "410": {$ref: "#/components/responses/Error"}
+        "422": {$ref: "#/components/responses/Error"}
+        "429": {$ref: "#/components/responses/Error"}
+
+  /v1/status:
+    get:
+      tags: [vpn]
+      operationId: status
+      parameters:
+        - {name: fast, in: query, schema: {type: boolean, default: false}, description: Skip public IP lookup and ping}
+      responses:
+        "200": {description: Current state, content: {application/json: {schema: {$ref: "#/components/schemas/Status"}}}}
+        "401": {$ref: "#/components/responses/Error"}
+
+  /v1/connect:
+    post:
+      tags: [vpn]
+      operationId: connect
+      requestBody:
+        content: {application/json: {schema: {type: object, properties: {server: {$ref: "#/components/schemas/Id"}}}}}
+      responses:
+        "202": {$ref: "#/components/responses/Job"}
+        "409": {$ref: "#/components/responses/Error"}
+
+  /v1/disconnect:
+    post:
+      tags: [vpn]
+      operationId: disconnect
+      responses:
+        "204": {description: Tunnel stopped; the kill switch stays as it is}
+
+  /v1/jobs/{id}:
+    get:
+      tags: [vpn]
+      operationId: job
+      parameters: [{name: id, in: path, required: true, schema: {type: string}}]
+      responses:
+        "200": {description: Job state, content: {application/json: {schema: {$ref: "#/components/schemas/JobState"}}}}
+        "404": {$ref: "#/components/responses/Error"}
+
+  /v1/killswitch:
+    put:
+      tags: [vpn]
+      operationId: setKillswitch
+      requestBody: {$ref: "#/components/requestBodies/OnOff"}
+      responses: {"204": {description: Saved and applied}}
+
+  /v1/autoconnect:
+    put:
+      tags: [vpn]
+      operationId: setAutoconnect
+      requestBody: {$ref: "#/components/requestBodies/OnOff"}
+      responses: {"204": {description: Saved}}
+
+  /v1/popups:
+    put:
+      tags: [vpn]
+      operationId: setPopups
+      requestBody: {$ref: "#/components/requestBodies/OnOff"}
+      responses: {"204": {description: Saved}}
+
+  /v1/servers:
+    get:
+      tags: [servers]
+      operationId: servers
+      parameters:
+        - {name: ping, in: query, schema: {type: boolean, default: false}}
+      responses:
+        "200": {description: Servers of the active provider, content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/Server"}}}}}
+
+  /v1/server:
+    put:
+      tags: [servers]
+      operationId: setServer
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [id], properties: {id: {$ref: "#/components/schemas/Id"}}}}}
+      responses:
+        "204": {description: Remembered, not connected}
+        "409": {$ref: "#/components/responses/Error"}
+
+  /v1/providers:
+    get:
+      tags: [servers]
+      operationId: providers
+      responses:
+        "200": {description: Providers on disk, content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/Provider"}}}}}
+
+  /v1/provider:
+    put:
+      tags: [servers]
+      operationId: setProvider
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [id], properties: {id: {$ref: "#/components/schemas/Id"}}}}}
+      responses:
+        "202": {$ref: "#/components/responses/Job"}
+
+  /v1/providers/{id}/login:
+    put:
+      tags: [servers]
+      operationId: setLogin
+      parameters: [{name: id, in: path, required: true, schema: {$ref: "#/components/schemas/Id"}}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username: {type: string, minLength: 1, maxLength: 128}
+                password: {type: string, minLength: 1, maxLength: 256}
+      responses:
+        "204": {description: Saved on Batocera}
+
+  /v1/checks:
+    get:
+      tags: [troubleshooting]
+      operationId: checks
+      responses:
+        "200": {description: Troubleshooting checks, content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/Check"}}}}}
+
+  /v1/log:
+    get:
+      tags: [troubleshooting]
+      operationId: log
+      parameters:
+        - {name: lines, in: query, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+      responses:
+        "200": {description: End of vpn.log, content: {application/json: {schema: {type: object, required: [lines], properties: {lines: {type: array, items: {type: string}}}}}}}
+
+  /v1/phones:
+    get:
+      tags: [phones]
+      operationId: phones
+      responses:
+        "200": {description: Paired phones, content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/Phone"}}}}}
+
+  /v1/phones/{id}:
+    delete:
+      tags: [phones]
+      operationId: unpair
+      parameters: [{name: id, in: path, required: true, schema: {type: string}}]
+      responses:
+        "204": {description: Unpaired}
+        "404": {$ref: "#/components/responses/Error"}
+
+components:
+  securitySchemes:
+    token: {type: http, scheme: bearer, description: Token from /v1/pair/confirm}
+
+  requestBodies:
+    OnOff:
+      required: true
+      content: {application/json: {schema: {type: object, required: [on], properties: {on: {type: boolean}}}}}
+
+  responses:
+    Job:
+      description: Started; follow it with /v1/jobs/{id} and /v1/status
+      content: {application/json: {schema: {type: object, required: [job], properties: {job: {type: string}}}}}
+    Error:
+      description: Error envelope
+      content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+
+  schemas:
+    Id: {type: string, pattern: "^[A-Za-z0-9._-]{1,64}$"}
+
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              enum: [BAD_REQUEST, NO_NETWORK, LOGIN_REJECTED, TIMEOUT, CONFIG, BUSY, UNPAIRED, NOT_LAN,
+                     NOT_FOUND, CODE_EXPIRED, CODE_WRONG, TOO_MANY_TRIES, PAIRING_BUSY, INTERNAL]
+            message: {type: string}
+            tries_left: {type: integer}
+
+    Hello:
+      type: object
+      required: [service, id, name, version, api]
+      properties:
+        service: {const: batovpn}
+        id: {type: string, description: Stable random id of this Batocera}
+        name: {type: string, examples: [Laptop]}
+        version: {type: string, examples: ["0.2.0"]}
+        api: {type: array, items: {type: integer}}
+        pairing: {type: boolean, description: A code is on screen right now}
+
+    PairRequest:
+      type: object
+      required: [phone]
+      properties:
+        phone: {type: string, maxLength: 64, examples: [Redmi Note 15]}
+
+    PairPending:
+      type: object
+      required: [expires_in]
+      properties:
+        expires_in: {type: integer, description: Seconds}
+
+    PairConfirm:
+      type: object
+      required: [code, phone]
+      properties:
+        code: {type: string, pattern: "^[0-9]{6}$"}
+        phone: {type: string, maxLength: 64}
+
+    Paired:
+      type: object
+      required: [token, phone_id, device]
+      properties:
+        token: {type: string, description: Shown once; store in Keystore/Keychain}
+        phone_id: {type: string}
+        device: {$ref: "#/components/schemas/Hello"}
+
+    Status:
+      type: object
+      required: [vpn, provider, killswitch, autoconnect, name, popups, remote]
+      properties:
+        vpn: {type: string, enum: ["on", connecting, "off"]}
+        provider: {type: string}
+        provider_label: {type: string}
+        server: {type: [string, "null"]}
+        server_meta:
+          type: [object, "null"]
+          properties:
+            cc: {type: string}
+            city: {type: string}
+            label: {type: string}
+        public_ip: {type: [string, "null"]}
+        uptime_s: {type: [integer, "null"]}
+        ping_ms: {type: [integer, "null"]}
+        dns: {type: [string, "null"]}
+        network: {type: boolean}
+        killswitch:
+          type: object
+          required: [enabled, active]
+          properties:
+            enabled: {type: boolean}
+            active: {type: boolean}
+        autoconnect: {type: boolean}
+        last_error:
+          type: [object, "null"]
+          properties:
+            code: {type: string}
+            message: {type: string}
+        name: {type: string}
+        popups: {type: boolean}
+        remote:
+          type: object
+          properties:
+            enabled: {type: boolean}
+            phones: {type: integer}
+
+    JobState:
+      type: object
+      required: [state]
+      properties:
+        state: {type: string, enum: [running, done, failed]}
+        error: {$ref: "#/components/schemas/Error/properties/error"}
+
+    Server:
+      type: object
+      required: [id]
+      properties:
+        id: {type: string}
+        cc: {type: string}
+        city: {type: string}
+        label: {type: string}
+        ping_ms: {type: [integer, "null"]}
+        current: {type: boolean}
+
+    Provider:
+      type: object
+      required: [id, label]
+      properties:
+        id: {type: string}
+        label: {type: string}
+        active: {type: boolean}
+        servers: {type: integer}
+        dns: {type: [string, "null"]}
+        needs_login: {type: boolean}
+        has_login: {type: boolean}
+
+    Check:
+      type: object
+      required: [name, ok]
+      properties:
+        name: {type: string}
+        ok: {type: [boolean, "null"], description: "null = not run"}
+        detail: {type: string}
+
+    Phone:
+      type: object
+      required: [id, name, paired_at]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        paired_at: {type: string, format: date-time}
+        last_seen: {type: [string, "null"], format: date-time}
+        this: {type: boolean, description: The phone making the request}

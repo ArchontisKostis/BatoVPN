@@ -78,7 +78,7 @@ The app reads one JSON document. This is the only coupling between UI and system
 }
 ```
 
-Because the contract is JSON from a CLI, the UI could be replaced (another toolkit, a web page) without touching the backend.
+Because the contract is JSON from a CLI, the UI could be replaced (another toolkit, a web page) without touching the backend. v0.2 uses exactly this: the phone app reads the same document through the Remote API, see [10 · Mobile app](10-mobile-app.md).
 
 ## Sequence: pressing Connect
 
