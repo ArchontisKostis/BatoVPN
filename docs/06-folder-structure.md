@@ -84,6 +84,7 @@ batovpn/
 │   └── src/                      api · devices · state · ui
 ├── design/                       tokens.json + fonts, shared by app/ and mobile/ (v0.2)
 ├── integration/                  the two shims
+├── dev/                          Docker container to run the real backend on a PC; cli.sh lets the app use it
 ├── scripts/
 │   ├── install.sh                install, update, uninstall over SSH
 │   ├── get.sh                    download the latest release and run its install.sh
