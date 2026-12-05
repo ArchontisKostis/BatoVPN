@@ -33,6 +33,7 @@ ACTIONS = ("connect", "disconnect", "killswitch", "autoconnect", "provider")
 
 class App:
     def __init__(self, backend, surface):
+        theme.reset_fonts()
         self.backend = backend
         self.surface = surface
         self.jobs = Jobs()

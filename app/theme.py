@@ -45,6 +45,12 @@ _FONT_FILES = {
 _cache = {}
 
 
+def reset_fonts():
+    """Forget cached fonts. Needed after pygame.quit(): fonts from an earlier
+    pygame session must never be used again (they crash on render)."""
+    _cache.clear()
+
+
 def font(kind, size):
     """A cached font; falls back to pygame's default if a file is missing."""
     key = (kind, size)
