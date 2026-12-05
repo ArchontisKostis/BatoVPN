@@ -235,8 +235,6 @@ cmd_doctor() {
 }
 
 cmd_start() {
-  migrate_run >/dev/null 2>&1 || true
-  provider_load
   if setting_on killswitch; then ks_on; fi
   if setting_on autoconnect; then
     (
@@ -258,6 +256,7 @@ main() {
   local cmd=${1:-help}
   shift || true
   config_init
+  if migrate_needed; then migrate_run >/dev/null 2>&1 || true; fi
   provider_load
   case $cmd in
     status) cmd_status "$@" ;;
