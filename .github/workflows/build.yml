@@ -1,0 +1,34 @@
+name: Build
+
+# Lint, test and package. Called by ci.yml and release.yml.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      SDL_VIDEODRIVER: dummy
+      SDL_AUDIODRIVER: dummy
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install tools
+        run: pip install pygame pytest shellcheck-py
+      - name: Lint shell scripts
+        run: >
+          shellcheck -x backend/bin/batovpn backend/lib/*.sh backend/lib/*/*.sh
+          integration/ports/BatoVPN.sh integration/services/batovpn scripts/*.sh tests/shell/fakes/*
+      - name: Tests
+        run: python -m pytest -q
+      - name: Package
+        run: bash scripts/package.sh dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: batovpn
+          path: dist/*.zip
