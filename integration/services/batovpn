@@ -1,0 +1,6 @@
+#!/bin/bash
+# BatoVPN boot service. Batocera calls it with "start" or "stop" when the
+# service is enabled in System settings > Services.
+case "$1" in
+  start | stop) bash /userdata/system/batovpn/bin/batovpn "$1" ;;
+esac
