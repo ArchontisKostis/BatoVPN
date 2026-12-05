@@ -23,7 +23,7 @@ jobs:
       - name: Lint shell scripts
         run: >
           shellcheck -x backend/bin/batovpn backend/lib/*.sh backend/lib/*/*.sh
-          integration/ports/BatoVPN.sh integration/services/batovpn scripts/*.sh tests/shell/fakes/*
+          integration/ports/BatoVPN.sh integration/services/batovpn scripts/*.sh dev/cli.sh tests/shell/fakes/*
       - name: Tests
         run: python -m pytest -q
       - name: Package
